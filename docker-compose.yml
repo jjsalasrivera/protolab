@@ -1,0 +1,8 @@
+services:
+  protolab:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - PROTOCOLLAB_URL=http://0.0.0.0:8080
+    restart: unless-stopped

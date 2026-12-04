@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ProtocolLab — Visor de señales</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #0b1020; color: #eef3ff; }
+    header { padding: 16px 20px; border-bottom: 1px solid #223055; background: #111a2f; position: sticky; top: 0; }
+    h1 { margin: 0; font-size: 20px; } .sub { color: #9fb0d0; font-size: 13px; margin-top: 4px; }
+    main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; } @media (max-width: 1000px){ .grid{grid-template-columns:1fr;} }
+    .card { background: #121a2f; border: 1px solid #223055; border-radius: 12px; padding: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 8px; border-bottom: 1px solid #223055; text-align: left; white-space: nowrap; }
+    th { color: #9fb0d0; } .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; background:#16324f; color:#93c5fd; }
+    .forced { background:#4a1d1d; color:#fca5a5; } .sim { background:#14382d; color:#86efac; } .setonce { background:#3f2f12; color:#fcd34d; }
+    button { background:#1e3a5f; color:#eef3ff; border:1px solid #35507a; border-radius:6px; padding:5px 8px; cursor:pointer; margin-right:4px; font-size:12px; }
+    button:hover { background:#2a4f7c; } button.danger { background:#4a1d1d; border-color:#7a3535; }
+    input { background:#0b1224; color:#eef3ff; border:1px solid #35507a; border-radius:6px; padding:6px 8px; width:100%; }
+    .controls { display:flex; gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap; }
+    .controls input { max-width: 260px; } .muted { color:#9fb0d0; font-size:12px; }
+    #events { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; max-height: 480px; overflow:auto; }
+    .event { padding:6px 0; border-bottom:1px solid #1a2542; color:#d7e3fb; } .event .t { color:#9fb0d0; }
+    .ok { color:#86efac; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ProtocolLab <span style="color:#6ee7b7">· Visor de señales</span></h1>
+    <div class="sub">Demo local. Simulación en memoria + forzado manual. API: <code>/api/signals</code></div>
+  </header>
+  <main>
+    <div class="controls">
+      <input id="filter" placeholder="Filtrar por nombre, dirección, protocolo..." />
+      <span class="muted">Actualiza cada 1 s.</span>
+      <span id="status" class="muted"></span>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:16px">Señales</h2>
+        <div style="overflow:auto">
+          <table>
+            <thead><tr><th>Protocolo</th><th>Nombre</th><th>Dirección</th><th>Tipo</th><th>Valor</th><th>Calidad</th><th>Origen</th><th>Timestamp</th><th>Acciones</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:16px">Eventos</h2>
+        <div id="events"></div>
+      </div>
+    </div>
+  </main>
+<script>
+const rows = document.getElementById('rows');
+const eventsEl = document.getElementById('events');
+const filter = document.getElementById('filter');
+const statusEl = document.getElementById('status');
+let signals = [];
+
+function fmtTime(iso){ const d=new Date(iso); return d.toLocaleTimeString(); }
+function originPill(o){
+  const cls = o==='Forced'?'forced':(o==='SetOnce'?'setonce':'sim');
+  const label = o==='Forced'?'forzado':(o==='SetOnce'?'set una vez':'simulado');
+  return `<span class="pill ${cls}">${label}</span>`;
+}
+function esc(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+async function load(){
+  try {
+    const [sRes,eRes] = await Promise.all([fetch('/api/signals'), fetch('/api/events')]);
+    signals = await sRes.json();
+    const events = await eRes.json();
+    render(signals, events);
+    statusEl.innerHTML = '<span class="ok">● conectado</span>';
+  } catch(e) {
+    statusEl.textContent = '● error de conexión';
+  }
+}
+
+function render(list, events){
+  const q = filter.value.toLowerCase().trim();
+  const filtered = list.filter(s => !q || [s.protocol,s.instance,s.name,s.address,s.dataType,s.origin].join(' ').toLowerCase().includes(q));
+  rows.innerHTML = filtered.map(s => `
+    <tr>
+      <td>${esc(s.protocol)}<div class="muted">${esc(s.instance)}</div></td>
+      <td>${esc(s.name)}</td>
+      <td>${esc(s.address)}</td>
+      <td>${esc(s.dataType)}</td>
+      <td><strong>${Number(s.value).toFixed(3)}</strong></td>
+      <td>${esc(s.quality)}</td>
+      <td>${originPill(s.origin)}</td>
+      <td class="muted">${fmtTime(s.timestamp)}</td>
+      <td>
+        <button onclick="forceSignal('${esc(s.id)}')">Forzar</button>
+        <button onclick="setOnce('${esc(s.id)}')">Set</button>
+        <button class="danger" onclick="releaseSignal('${esc(s.id)}')">Liberar</button>
+      </td>
+    </tr>`).join('');
+  eventsEl.innerHTML = events.map(e => `<div class="event"><span class="t">${fmtTime(e.timestamp)}</span> <strong>${esc(e.action)}</strong> ${esc(e.signalId)} <span class="muted">${esc(e.details||'')}</span></div>`).join('') || '<div class="muted">Sin eventos aún.</div>';
+}
+
+async function askValue(current){
+  const v = prompt('Nuevo valor numérico:', current);
+  if (v === null) return null;
+  const n = Number(v);
+  if (Number.isNaN(n)) { alert('Valor inválido'); return null; }
+  return n;
+}
+async function forceSignal(id){
+  const s = signals.find(x=>x.id===id); const v = await askValue(s?.value ?? 0); if (v===null) return;
+  await fetch(`/api/signals/${encodeURIComponent(id)}/force`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value:v, quality:'GOOD'})});
+  load();
+}
+async function setOnce(id){
+  const s = signals.find(x=>x.id===id); const v = await askValue(s?.value ?? 0); if (v===null) return;
+  await fetch(`/api/signals/${encodeURIComponent(id)}/set`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value:v, quality:'GOOD'})});
+  load();
+}
+async function releaseSignal(id){
+  await fetch(`/api/signals/${encodeURIComponent(id)}/release`, {method:'POST'});
+  load();
+}
+filter.addEventListener('input', ()=>render(signals, []));
+load();
+setInterval(load, 1000);
+</script>
+</body>
+</html>

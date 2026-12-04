@@ -1,0 +1,160 @@
+using System.Collections.Concurrent;
+
+namespace ProtocolLab.Api;
+
+public sealed class SignalStore
+{
+    private readonly ConcurrentDictionary<string, SignalPoint> _signals = new();
+    private readonly ConcurrentQueue<EventLogEntry> _events = new();
+    private readonly object _lock = new();
+    private const int MaxEvents = 500;
+
+    public SignalStore(AppConfig config)
+    {
+        foreach (var instance in config.Instances)
+        {
+            foreach (var s in instance.Signals)
+            {
+                Add(new SignalPoint
+                {
+                    Id = s.Id,
+                    Protocol = instance.Protocol,
+                    Instance = instance.Name,
+                    Name = s.Name,
+                    Address = s.Address,
+                    DataType = s.DataType,
+                    Value = s.Value,
+                    Quality = s.Quality,
+                    Profile = new SimulationProfile
+                    {
+                        Kind = s.Simulation.Kind,
+                        Min = s.Simulation.Min,
+                        Max = s.Simulation.Max,
+                        PeriodSeconds = s.Simulation.PeriodSeconds,
+                        Step = s.Simulation.Step
+                    },
+                    Modbus = s.Modbus == null ? null : new ModbusMapping
+                    {
+                        Area = s.Modbus.Area,
+                        Address = s.Modbus.Address,
+                        DataType = s.Modbus.DataType
+                    }
+                });
+            }
+        }
+
+        Log("system", "CONFIG_LOADED", "config", $"instances={config.Instances.Count} signals={_signals.Count}");
+    }
+
+    private void Add(SignalPoint p) => _signals[p.Id] = p;
+
+    public IEnumerable<SignalPoint> GetAll() => _signals.Values.OrderBy(s => s.Protocol).ThenBy(s => s.Address);
+    public SignalPoint? Get(string id) => _signals.TryGetValue(id, out var p) ? p : null;
+
+    public SignalPoint? FindByModbus(string area, ushort address)
+        => _signals.Values.FirstOrDefault(s => s.Modbus != null &&
+            string.Equals(s.Modbus.Area, area, StringComparison.OrdinalIgnoreCase) &&
+            (s.Modbus.Address == address ||
+             (s.Modbus.DataType.Equals("float32", StringComparison.OrdinalIgnoreCase) && s.Modbus.Address == address - 1)));
+
+    public IEnumerable<SignalPoint> GetModbusArea(string area)
+        => _signals.Values.Where(s => s.Modbus != null && string.Equals(s.Modbus.Area, area, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(s => s.Modbus!.Address);
+
+    public bool TryForce(string id, double value, string? quality, string source)
+    {
+        if (!_signals.TryGetValue(id, out var p)) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Quality = quality ?? "GOOD";
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.Forced;
+        }
+        Log(source, "FORCE", id, $"value={value} quality={p.Quality}");
+        return true;
+    }
+
+    public bool TrySetOnce(string id, double value, string? quality, string source)
+    {
+        if (!_signals.TryGetValue(id, out var p)) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Quality = quality ?? "GOOD";
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.SetOnce;
+        }
+        Log(source, "SET_ONCE", id, $"value={value} quality={p.Quality}");
+        return true;
+    }
+
+    public bool TryRelease(string id)
+    {
+        if (!_signals.TryGetValue(id, out var p)) return false;
+        lock (_lock)
+        {
+            p.Origin = SignalOrigin.Simulation;
+            p.Timestamp = DateTimeOffset.Now;
+        }
+        Log("web", "RELEASE", id, "returned to simulation");
+        return true;
+    }
+
+    public bool TryWriteFromModbus(string area, ushort address, double value, string source = "modbus")
+    {
+        var p = FindByModbus(area, address);
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "MODBUS_WRITE", p.Id, $"area={area} addr={address} value={value}");
+        return true;
+    }
+
+    public void ApplySimulationTick(DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            foreach (var p in _signals.Values)
+            {
+                // Forced and WrittenByClient are sticky until released from web.
+                if (p.Origin == SignalOrigin.Forced || p.Origin == SignalOrigin.WrittenByClient) continue;
+                if (p.Origin == SignalOrigin.SetOnce)
+                {
+                    p.Origin = SignalOrigin.Simulation;
+                    continue;
+                }
+                p.Value = Compute(p.Profile, now, p.Value);
+                p.Timestamp = now;
+                p.Quality = "GOOD";
+                p.Origin = SignalOrigin.Simulation;
+            }
+        }
+    }
+
+    private static double Compute(SimulationProfile profile, DateTimeOffset now, double current)
+    {
+        var t = now.ToUnixTimeMilliseconds() / 1000.0;
+        return profile.Kind switch
+        {
+            "constant" => profile.Min,
+            "sine" => profile.Min + ((profile.Max - profile.Min) / 2.0) * (1 + Math.Sin(2 * Math.PI * t / Math.Max(1, profile.PeriodSeconds))),
+            "ramp" => profile.Min + ((t * profile.Step) % Math.Max(1, (profile.Max - profile.Min))),
+            "random" => Math.Clamp(current + (Random.Shared.NextDouble() - 0.5) * Math.Max(1, (profile.Max - profile.Min)) * 0.05, profile.Min, profile.Max),
+            _ => current
+        };
+    }
+
+    public void Log(string source, string action, string signalId, string? details = null)
+    {
+        _events.Enqueue(new EventLogEntry { Source = source, Action = action, SignalId = signalId, Details = details });
+        while (_events.Count > MaxEvents && _events.TryDequeue(out _)) { }
+    }
+
+    public IEnumerable<EventLogEntry> GetEvents() => _events.Reverse().Take(100);
+}
