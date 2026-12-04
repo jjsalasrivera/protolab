@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ProtocolLab — Simula Modbus e IEC-104 en local</title>
+  <meta name="description" content="Laboratorio local con web para simular Modbus e IEC-104, ver señales en tiempo real y forzar valores sin hardware real.">
+  <style>
+    :root { --bg:#0b1020; --card:#121a2f; --muted:#9fb0d0; --text:#eef3ff; --accent:#6ee7b7; --accent2:#60a5fa; --border:#223055; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(180deg,#0b1020,#0f172a);color:var(--text);line-height:1.5}
+    .wrap{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+    .badge{display:inline-block;padding:6px 10px;border:1px solid #2d6a5a;border-radius:999px;color:var(--accent);font-size:13px;margin-bottom:16px;background:#0f2a24}
+    h1{font-size:42px;line-height:1.1;margin:0 0 16px;max-width:860px} .lead{font-size:20px;color:#d7e3fb;max-width:780px;margin:0 0 24px}
+    .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 8px}
+    .btn{display:inline-block;padding:14px 20px;border-radius:10px;text-decoration:none;font-weight:700}
+    .btn-primary{background:var(--accent);color:#06281d} .btn-secondary{border:1px solid #3a4f7a;color:var(--text);background:#121a2f}
+    .note{color:var(--muted);font-size:14px;margin-top:10px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:36px 0}
+    .card{background:rgba(18,26,47,.85);border:1px solid var(--border);border-radius:14px;padding:20px}
+    .card h3{margin:0 0 8px;font-size:18px} .card p{margin:0;color:var(--muted)}
+    .section{margin-top:42px} .section h2{font-size:28px;margin:0 0 14px}
+    ul{color:#d7e3fb} li{margin:8px 0}
+    .price{font-size:32px;font-weight:800;color:var(--accent)} .price small{font-size:15px;color:var(--muted);font-weight:500}
+    .mock{background:#0a1224;border:1px solid var(--border);border-radius:14px;padding:16px;overflow:auto}
+    table{width:100%;border-collapse:collapse;font-size:14px} th,td{padding:10px 8px;border-bottom:1px solid #223055;text-align:left;white-space:nowrap}
+    th{color:#9fb0d0;font-weight:600} .pill{padding:3px 8px;border-radius:999px;font-size:12px;background:#16324f;color:#93c5fd}
+    .pill-force{background:#4a1d1d;color:#fca5a5} .pill-sim{background:#14382d;color:#86efac}
+    .footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--border);color:var(--muted);font-size:14px}
+    code{background:#17213a;padding:2px 6px;border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">Beta en validación · Creado por un integrador SCADA</div>
+    <h1>Simula Modbus e IEC-104 en local. <span style="color:#6ee7b7">Sin hardware.</span></h1>
+    <p class="lead">ProtocolLab es un laboratorio local con interfaz web para probar drivers SCADA. Levanta un esclavo Modbus o una RTU IEC-104, ve las señales en tiempo real y fuerza valores cuando lo necesites, sin depender de una RTU física ni de una ventana de mantenimiento.</p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://salasrivera.gumroad.com/l/mnsdx" target="_blank" rel="noopener">Quiero acceso a la beta (19 EUR)</a>
+      <!-- Opcional: sustituir por un formulario Tally/Google Forms cuando lo tengas -->
+      <a class="btn btn-secondary" href="mailto:jjsalasrivera@gmail.com?subject=ProtocolLab%20-%20Av%C3%ADsame&body=Hola%20Juan%20Jes%C3%BAs%2C%0A%0AQuiero%20que%20me%20avises%20cuando%20salga%20ProtocolLab.%0A%0AProtocolo%20que%20uso%20(Modbus%2FIEC-104%2FDNP3%2FOPC%20UA)%3A%20%0AC%C3%B3mo%20simulo%20hoy%3A%20%0ALo%20que%20m%C3%A1s%20me%20duele%3A%20%0A%0AGracias." target="_blank" rel="noopener">Avísame cuando salga</a>
+    </div>
+    <p class="note">Precio público previsto: 19 EUR. Early bird para los primeros 10 o quien aporte feedback: <strong>15 EUR</strong> con cupón. Sin suscripción. Ejecución local.</p>
+
+    <div class="grid">
+      <div class="card"><h3>Visor de señales en vivo</h3><p>Ve valor, calidad, timestamp y origen de cada señal en una tabla web local. Detecta al instante qué está publicando el simulador.</p></div>
+      <div class="card"><h3>Forzar valores</h3><p>Fuerza un valor, haz un set puntual o libera la señal para que vuelva a la simulación. Ideal para reproducir condiciones de campo.</p></div>
+      <div class="card"><h3>Modbus + IEC-104</h3><p>Dos protocolos clave en un solo entorno. Modbus TCP primero; IEC-104 básico con interrogación, espontáneos y comandos.</p></div>
+      <div class="card"><h3>Local y reproducible</h3><p>Se ejecuta en tu máquina con Docker o binario. Sin cloud, sin exponer tu red, sin depender de un servicio externo.</p></div>
+    </div>
+
+    <div class="section">
+      <h2>Cómo se usa</h2>
+      <div class="mock">
+        <div style="color:#9fb0d0;font-size:13px;margin-bottom:10px">ProtocolLab · localhost:8080 · Instancia: <code>iec104-demo</code> · Estado: <span style="color:#86efac">activo</span></div>
+        <table>
+          <thead><tr><th>Señal</th><th>Dirección</th><th>Tipo</th><th>Valor</th><th>Calidad</th><th>Timestamp</th><th>Origen</th><th>Acción</th></tr></thead>
+          <tbody>
+            <tr><td>INV01.P_ACTIVA</td><td>IOA 10023</td><td>M_ME_NC_1</td><td>1234.5 kW</td><td><span class="pill">GOOD</span></td><td>10:21:33.123</td><td><span class="pill pill-sim">simulado</span></td><td>Forzar · Set · Liberar</td></tr>
+            <tr><td>INV01.ESTADO</td><td>IOA 10001</td><td>M_SP_NA_1</td><td>1 (ON)</td><td><span class="pill">GOOD</span></td><td>10:21:33.123</td><td><span class="pill pill-sim">simulado</span></td><td>Forzar · Set · Liberar</td></tr>
+            <tr><td>GRID.FREQ</td><td>IOA 10030</td><td>M_ME_NC_1</td><td>49.98 Hz</td><td><span class="pill pill-force">NT</span></td><td>10:21:30.001</td><td><span class="pill pill-force">forzado</span></td><td>Forzar · Set · <strong>Liberar</strong></td></tr>
+            <tr><td>BREAKER.Q0</td><td>IOA 20001</td><td>M_DP_NA_1</td><td>OFF</td><td><span class="pill">GOOD</span></td><td>10:20:11.900</td><td><span class="pill pill-sim">simulado</span></td><td>Forzar · Set · Liberar</td></tr>
+          </tbody>
+        </table>
+        <p style="color:#9fb0d0;font-size:13px;margin:12px 0 0">Mockup ilustrativo. La UI real será local y ligera.</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Qué incluye la beta / Pro</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Gratis (núcleo)</h3>
+          <ul>
+            <li>Servidor Modbus TCP básico</li>
+            <li>Servidor IEC-104 básico</li>
+            <li>UI web local</li>
+            <li>Visor de señales</li>
+            <li>Forzado / set / liberar</li>
+            <li>Docker + YAML</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Pro (19 EUR)</h3>
+          <p class="price">19 EUR <small>pago único · early bird 15 EUR</small></p>
+          <ul>
+            <li>20 escenarios listos</li>
+            <li>Simulación avanzada y replay CSV</li>
+            <li>Inyección de fallos</li>
+            <li>Plantillas de puntos y checklist</li>
+            <li>Ejemplos CI (GitHub Actions)</li>
+            <li>Vídeo corto de uso</li>
+            <li>12 meses de actualizaciones</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Para quién</h2>
+      <ul>
+        <li>Integradores SCADA que necesitan probar drivers sin hardware.</li>
+        <li>Desarrolladores de software industrial (C#, Python, etc.).</li>
+        <li>Pequeñas ingenierías que integran plantas solares/eólicas.</li>
+        <li>Equipos que quieren reproducir casos de campo en local o en CI.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>Quién lo hace</h2>
+      <p style="color:#d7e3fb;max-width:780px">Soy Juan Jesús Salas, ingeniero informático en Sevilla con 18 años de experiencia en sistemas SCADA, protocolos industriales (IEC-104, Modbus, OPC UA, DNP3) y sistemas críticos 24/7. Estoy construyendo ProtocolLab porque simular equipos es un dolor real en la integración. El núcleo será abierto; el pack Pro financia su mantenimiento.</p>
+    </div>
+
+    <div class="section">
+      <h2>Preguntas rápidas</h2>
+      <div class="card" style="margin-bottom:12px"><h3>¿Necesita internet o cloud?</h3><p>No. Se ejecuta en local. La web es local (<code>localhost</code>).</p></div>
+      <div class="card" style="margin-bottom:12px"><h3>¿Esto sustituye una RTU real?</h3><p>No. Sirve para pruebas de integración, desarrollo y reproducción de casos. No es un equipo certificado para producción.</p></div>
+      <div class="card" style="margin-bottom:12px"><h3>¿Puedo pedir un protocolo o escenario?</h3><p>Sí. La validación sirve para priorizar: Modbus TCP e IEC-104 primero; DNP3 y OPC UA después según demanda.</p></div>
+    </div>
+
+    <div class="footer">
+      <p><strong>ProtocolLab</strong> · Producto en validación. <br>
+      Contacto: <a href="mailto:jjsalasrivera@gmail.com" style="color:#93c5fd">jjsalasrivera@gmail.com</a> · <a href="https://github.com/jjsalasrivera/protolab" style="color:#93c5fd">Repo GitHub</a> · <a href="https://salasrivera.gumroad.com/l/mnsdx" style="color:#93c5fd">Beta en Gumroad</a></p>
+      <p>Este producto no usa código, datos ni información confidencial de terceros. Herramienta de pruebas; no certificada para producción.</p>
+    </div>
+  </div>
+</body>
+</html>
