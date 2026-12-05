@@ -120,8 +120,13 @@ Key idea: **`SignalStore` is the single source of truth**. Protocol servers read
 ## API
 
 - `GET /api/health`
-- `GET /api/config`
+- `GET /api/config` (summary)
+- `GET /api/config/export` (YAML, canonical runtime config)
+- `POST /api/config/import` body: `{ "yaml": "..." }` (replace runtime signals)
+- `POST /api/config/save` body: `{ "path": "config/local.yaml" }` (optional path)
 - `GET /api/signals`
+- `POST /api/signals` (add signal at runtime)
+- `DELETE /api/signals/{id}`
 - `GET /api/events`
 - `POST /api/signals/{id}/force` body: `{ "value": 123.4 }`
 - `POST /api/signals/{id}/set` body: `{ "value": 123.4 }`
@@ -137,6 +142,7 @@ Key idea: **`SignalStore` is the single source of truth**. Protocol servers read
 - [x] Docker + smoke test scripts (Modbus & IEC-104)
 - [x] Example configs (demo / Modbus-only / IEC-104-only)
 - [x] Release workflow (publish binaries on tag)
+- [x] Scenario management: add signal in web + export/import YAML + save to disk
 - [ ] Validate IEC-104 with real clients (QTester104/lib60870/OpenMUC) and harden (S-frame/w/k/t timers, SQ, timestamps, select/execute)
 - [ ] More protocol coverage (OPC UA / DNP3) based on real demand
 

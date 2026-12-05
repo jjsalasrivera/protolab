@@ -1,3 +1,4 @@
+using ProtocolLab.Api.Core.Configuration;
 using ProtocolLab.Api.Core.Models;
 
 namespace ProtocolLab.Api.Core.Signals;
@@ -17,4 +18,9 @@ public interface ISignalStore
     IEnumerable<EventLogEntry> GetEvents();
     void Log(string source, string action, string signalId, string? details = null);
     void ApplySimulationTick(DateTimeOffset now);
+
+    (bool Ok, string? Error, SignalPoint? Signal) AddSignal(SignalConfig config, string protocol, string instanceName);
+    bool RemoveSignal(string id);
+    void ReplaceAll(AppConfig config);
+    AppConfig ExportConfig(ServerConfig server);
 }

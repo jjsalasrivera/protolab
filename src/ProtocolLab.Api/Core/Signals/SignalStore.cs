@@ -13,44 +13,50 @@ public sealed class SignalStore : ISignalStore
 
     public SignalStore(AppConfig config)
     {
+        LoadConfig(config);
+        Log("system", "CONFIG_LOADED", "config", $"instances={config.Instances.Count} signals={_signals.Count}");
+    }
+
+    private void LoadConfig(AppConfig config)
+    {
         foreach (var instance in config.Instances)
         {
             foreach (var s in instance.Signals)
             {
-                Add(new SignalPoint
-                {
-                    Id = s.Id,
-                    Protocol = instance.Protocol,
-                    Instance = instance.Name,
-                    Name = s.Name,
-                    Address = s.Address,
-                    DataType = s.DataType,
-                    Value = s.Value,
-                    Quality = s.Quality,
-                    Profile = new SimulationProfile
-                    {
-                        Kind = s.Simulation.Kind,
-                        Min = s.Simulation.Min,
-                        Max = s.Simulation.Max,
-                        PeriodSeconds = s.Simulation.PeriodSeconds,
-                        Step = s.Simulation.Step
-                    },
-                    Modbus = s.Modbus == null ? null : new ModbusMapping
-                    {
-                        Area = s.Modbus.Area,
-                        Address = s.Modbus.Address,
-                        DataType = s.Modbus.DataType
-                    }
-                });
+                AddOrReplace(CreatePoint(s, instance.Protocol, instance.Name));
             }
         }
-
-        Log("system", "CONFIG_LOADED", "config", $"instances={config.Instances.Count} signals={_signals.Count}");
     }
 
-    private void Add(SignalPoint p) => _signals[p.Id] = p;
+    private static SignalPoint CreatePoint(SignalConfig s, string protocol, string instanceName) => new()
+    {
+        Id = s.Id,
+        Protocol = protocol,
+        Instance = instanceName,
+        Name = s.Name,
+        Address = s.Address,
+        DataType = s.DataType,
+        Value = s.Value,
+        Quality = s.Quality,
+        Profile = new SimulationProfile
+        {
+            Kind = s.Simulation.Kind,
+            Min = s.Simulation.Min,
+            Max = s.Simulation.Max,
+            PeriodSeconds = s.Simulation.PeriodSeconds,
+            Step = s.Simulation.Step
+        },
+        Modbus = s.Modbus == null ? null : new ModbusMapping
+        {
+            Area = s.Modbus.Area,
+            Address = s.Modbus.Address,
+            DataType = s.Modbus.DataType
+        }
+    };
 
-    public IEnumerable<SignalPoint> GetAll() => _signals.Values.OrderBy(s => s.Protocol).ThenBy(s => s.Address);
+    private void AddOrReplace(SignalPoint p) => _signals[p.Id] = p;
+
+    public IEnumerable<SignalPoint> GetAll() => _signals.Values.OrderBy(s => s.Protocol).ThenBy(s => s.Instance).ThenBy(s => s.Address);
     public SignalPoint? Get(string id) => _signals.TryGetValue(id, out var p) ? p : null;
 
     public SignalPoint? FindByModbus(string area, ushort address)
@@ -173,6 +179,85 @@ public sealed class SignalStore : ISignalStore
             "ramp" => profile.Min + ((t * profile.Step) % Math.Max(1, (profile.Max - profile.Min))),
             "random" => Math.Clamp(current + (Random.Shared.NextDouble() - 0.5) * Math.Max(1, (profile.Max - profile.Min)) * 0.05, profile.Min, profile.Max),
             _ => current
+        };
+    }
+
+    public (bool Ok, string? Error, SignalPoint? Signal) AddSignal(SignalConfig config, string protocol, string instanceName)
+    {
+        if (string.IsNullOrWhiteSpace(config.Id)) return (false, "id is required", null);
+        if (string.IsNullOrWhiteSpace(protocol)) return (false, "protocol is required", null);
+        if (string.IsNullOrWhiteSpace(instanceName)) return (false, "instance is required", null);
+        if (_signals.ContainsKey(config.Id)) return (false, "signal id already exists", null);
+
+        if (string.Equals(protocol, "modbus-tcp", StringComparison.OrdinalIgnoreCase))
+        {
+            if (config.Modbus is null) return (false, "modbus mapping is required for modbus-tcp signals", null);
+            if (string.IsNullOrWhiteSpace(config.Modbus.Area)) return (false, "modbus.area is required", null);
+        }
+
+        var point = CreatePoint(config, protocol, instanceName);
+        lock (_lock)
+        {
+            if (!_signals.TryAdd(point.Id, point)) return (false, "signal id already exists", null);
+        }
+        Log("web", "SIGNAL_ADDED", point.Id, $"{protocol} {point.Address}");
+        return (true, null, point);
+    }
+
+    public bool RemoveSignal(string id)
+    {
+        var ok = _signals.TryRemove(id, out var removed);
+        if (ok && removed != null) Log("web", "SIGNAL_REMOVED", id, removed.Name);
+        return ok;
+    }
+
+    public void ReplaceAll(AppConfig config)
+    {
+        lock (_lock)
+        {
+            _signals.Clear();
+            LoadConfig(config);
+        }
+        Log("web", "CONFIG_IMPORTED", "config", $"instances={config.Instances.Count} signals={_signals.Count}");
+    }
+
+    public AppConfig ExportConfig(ServerConfig server)
+    {
+        var groups = _signals.Values
+            .GroupBy(s => new { s.Protocol, s.Instance })
+            .OrderBy(g => g.Key.Protocol).ThenBy(g => g.Key.Instance);
+
+        return new AppConfig
+        {
+            Server = server,
+            Instances = groups.Select(g => new InstanceConfig
+            {
+                Name = g.Key.Instance,
+                Protocol = g.Key.Protocol,
+                Signals = g.OrderBy(s => s.Address).ThenBy(s => s.Id).Select(s => new SignalConfig
+                {
+                    Id = s.Id,
+                    Name = s.Name,
+                    Address = s.Address,
+                    DataType = s.DataType,
+                    Value = s.Value,
+                    Quality = s.Quality,
+                    Simulation = new SimulationConfig
+                    {
+                        Kind = s.Profile.Kind,
+                        Min = s.Profile.Min,
+                        Max = s.Profile.Max,
+                        PeriodSeconds = s.Profile.PeriodSeconds,
+                        Step = s.Profile.Step
+                    },
+                    Modbus = s.Modbus == null ? null : new ModbusConfig
+                    {
+                        Area = s.Modbus.Area,
+                        Address = s.Modbus.Address,
+                        DataType = s.Modbus.DataType
+                    }
+                }).ToList()
+            }).ToList()
         };
     }
 

@@ -6,30 +6,39 @@
   <title>ProtocolLab — Signal Viewer</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #0b1020; color: #eef3ff; }
-    header { padding: 16px 20px; border-bottom: 1px solid #223055; background: #111a2f; position: sticky; top: 0; }
+    header { padding: 16px 20px; border-bottom: 1px solid #223055; background: #111a2f; position: sticky; top: 0; z-index: 2; }
     h1 { margin: 0; font-size: 20px; } .sub { color: #9fb0d0; font-size: 13px; margin-top: 4px; }
-    main { padding: 20px; max-width: 1400px; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; } @media (max-width: 1100px){ .grid{grid-template-columns:1fr;} }
+    main { padding: 20px; max-width: 1600px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; } @media (max-width: 1200px){ .grid{grid-template-columns:1fr;} }
     .card { background: #121a2f; border: 1px solid #223055; border-radius: 12px; padding: 14px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 8px 6px; border-bottom: 1px solid #223055; text-align: left; white-space: nowrap; vertical-align: middle; }
     th { color: #9fb0d0; } .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; background:#16324f; color:#93c5fd; display:inline-block; }
     .forced { background:#4a1d1d; color:#fca5a5; } .sim { background:#14382d; color:#86efac; } .setonce { background:#3f2f12; color:#fcd34d; } .written { background:#2a1f4a; color:#c4b5fd; }
     button { background:#2563eb; color:white; border:0; padding:6px 8px; border-radius:8px; cursor:pointer; font-size:12px; white-space:nowrap; }
-    button.secondary { background:#334155; } button.warn { background:#b45309; }
+    button.secondary { background:#334155; } button.warn { background:#b45309; } button.danger { background:#7f1d1d; }
     button:hover { filter: brightness(1.08); }
-    input { background:#0b1224; color:#eef3ff; border:1px solid #33466d; border-radius:8px; padding:6px 7px; width:84px; font-size:12px; }
+    input, select, textarea { background:#0b1224; color:#eef3ff; border:1px solid #33466d; border-radius:8px; padding:6px 7px; font-size:12px; }
+    input[type=number] { width:84px; }
     .row { display:flex; gap:6px; align-items:center; flex-wrap:nowrap; } .muted { color:#9fb0d0; font-size:12px; }
-    .events { max-height: 520px; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
-    .event { padding:6px 0; border-bottom:1px solid #1d2942; } .ok { color:#86efac; }
+    .events { max-height: 360px; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+    .event { padding:6px 0; border-bottom:1px solid #1d2942; } .ok { color:#86efac; } .err { color:#fca5a5; }
     .toolbar { display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
-    .actions-col { min-width: 290px; }
+    .actions-col { min-width: 330px; }
     code { background:#0b1224; padding:1px 5px; border-radius:5px; }
+    .stack { display:flex; flex-direction:column; gap:16px; }
+    .form-grid { display:grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap:8px; }
+    @media (max-width: 900px){ .form-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); } }
+    .field label { display:block; font-size:11px; color:#9fb0d0; margin-bottom:4px; }
+    .field input, .field select { width:100%; box-sizing:border-box; }
+    textarea { width:100%; box-sizing:border-box; min-height: 140px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .section-title { margin:0 0 10px 0; font-size:15px; display:flex; align-items:center; gap:8px; }
+    .small { font-size:11px; }
   </style>
 </head>
 <body>
   <header>
     <h1>ProtocolLab <span class="pill">local MVP</span></h1>
-    <div class="sub">Signal viewer + manual forcing. Modbus TCP & IEC 60870-5-104 simulator. Local only (no cloud).</div>
+    <div class="sub">Signal viewer + manual forcing. Modbus TCP & IEC 60870-5-104 simulator. Local only (no cloud). YAML is the canonical config.</div>
   </header>
   <main>
     <div class="toolbar">
@@ -41,33 +50,80 @@
     </div>
 
     <div class="grid">
-      <div class="card">
-        <h3 style="margin:0 0 10px 0; font-size:15px;">Signals</h3>
-        <div style="overflow:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Protocol</th><th>Name</th><th>Address</th><th>Value</th><th>Quality</th><th>Origin</th><th>Updated</th><th class="actions-col">Action</th>
-            </tr>
-          </thead>
-          <tbody id="signals"></tbody>
-        </table>
+      <div class="stack">
+        <div class="card">
+          <h3 class="section-title">Signals <span class="muted small" id="signalCount"></span></h3>
+          <div style="overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Protocol</th><th>Name</th><th>Address</th><th>Value</th><th>Quality</th><th>Origin</th><th>Updated</th><th class="actions-col">Action</th>
+              </tr>
+            </thead>
+            <tbody id="signals"></tbody>
+          </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Add signal <span class="muted small">(runtime + exportable to YAML)</span></h3>
+          <div class="form-grid">
+            <div class="field"><label>Protocol</label><select id="f_protocol" onchange="toggleModbusFields()"><option value="modbus-tcp">modbus-tcp</option><option value="iec104">iec104</option></select></div>
+            <div class="field"><label>Instance</label><input id="f_instance" value="manual-modbus" /></div>
+            <div class="field"><label>Signal ID</label><input id="f_id" placeholder="modbus.manual.hr40010" /></div>
+            <div class="field"><label>Name</label><input id="f_name" placeholder="DEVICE.TAG" /></div>
+            <div class="field"><label>Address</label><input id="f_address" placeholder="HR40010 / IOA20001" /></div>
+            <div class="field"><label>Data type</label><input id="f_datatype" value="uint16" /></div>
+            <div class="field"><label>Initial value</label><input id="f_value" type="number" step="any" value="0" /></div>
+            <div class="field"><label>Quality</label><input id="f_quality" value="GOOD" /></div>
+            <div class="field"><label>Simulation kind</label><select id="f_simkind"><option>constant</option><option>sine</option><option>ramp</option><option>random</option></select></div>
+            <div class="field"><label>Sim min</label><input id="f_simmin" type="number" step="any" value="0" /></div>
+            <div class="field"><label>Sim max</label><input id="f_simmax" type="number" step="any" value="100" /></div>
+            <div class="field"><label>Period (s)</label><input id="f_period" type="number" step="any" value="60" /></div>
+            <div class="field modbus-only"><label>Modbus area</label><select id="f_marea"><option value="holding_register">holding_register</option><option value="input_register">input_register</option><option value="coil">coil</option><option value="discrete_input">discrete_input</option></select></div>
+            <div class="field modbus-only"><label>Modbus address (0-based)</label><input id="f_maddr" type="number" step="1" value="0" /></div>
+            <div class="field modbus-only"><label>Modbus data type</label><select id="f_mtype"><option>uint16</option><option>int16</option><option>float32</option><option>bool</option></select></div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button onclick="addSignal()">Add signal</button>
+            <span class="muted small">For Modbus, mapping is required. IEC-104 uses IOA in Address (e.g. <code>IOA10023</code>).</span>
+          </div>
+          <div id="addMsg" class="muted small" style="margin-top:8px;"></div>
         </div>
       </div>
-      <div class="card">
-        <h3 style="margin:0 0 10px 0; font-size:15px;">Events</h3>
-        <div id="events" class="events"></div>
+
+      <div class="stack">
+        <div class="card">
+          <h3 class="section-title">Scenario / YAML</h3>
+          <div class="row" style="margin-bottom:8px; flex-wrap:wrap;">
+            <button onclick="exportYaml()">Export YAML</button>
+            <button class="secondary" onclick="downloadYaml()">Download YAML</button>
+            <button class="warn" onclick="importYaml()">Import YAML (replace)</button>
+            <button class="secondary" onclick="saveYaml()">Save to disk</button>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label>Save path (optional, server-side). Empty = loaded config path or <code>config/local.yaml</code></label>
+            <input id="savePath" placeholder="config/local.yaml" style="width:100%; box-sizing:border-box;" />
+          </div>
+          <textarea id="yamlBox" spellcheck="false" placeholder="Exported YAML will appear here. You can also paste YAML and click Import YAML (replace)."></textarea>
+          <div id="yamlMsg" class="muted small" style="margin-top:8px;">Tip: export, edit, then import. Import replaces runtime signals. Server host/port changes require restart.</div>
+        </div>
+
+        <div class="card">
+          <h3 class="section-title">Events</h3>
+          <div id="events" class="events"></div>
+        </div>
       </div>
     </div>
 
     <p class="muted" style="margin-top:14px;">
       Tip: <code>Written by client</code> means a protocol client (e.g. your Modbus/IEC-104 master) wrote the value. It stays sticky until you release it.
-      API: <code>/api/signals</code>, <code>/api/events</code>.
+      API: <code>/api/signals</code>, <code>/api/config/export</code>, <code>/api/config/import</code>, <code>/api/config/save</code>.
     </p>
   </main>
 
 <script>
-async function j(url, opts){ const r = await fetch(url, opts); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+async function j(url, opts){ const r = await fetch(url, opts); const t = await r.text(); let d; try{ d=JSON.parse(t);}catch{ d=t; } if(!r.ok) throw new Error((d && d.error) || t || r.statusText); return d; }
 
 function originPill(o){
   const cls = o==='Forced'?'forced':(o==='SetOnce'?'setonce':(o==='WrittenByClient'?'written':'sim'));
@@ -94,6 +150,7 @@ function rowHtml(s){
         <button data-act="force">Force</button>
         <button class="warn" data-act="set">Set once</button>
         <button class="secondary" data-act="release">Release</button>
+        <button class="danger" data-act="delete">Delete</button>
       </div>
     </td>`;
 }
@@ -104,7 +161,6 @@ function updateRow(tr, s){
   tr.querySelector('.c-origin').innerHTML = originPill(s.origin);
   tr.querySelector('.c-ts').textContent = fmtTs(s.timestamp);
   const inp = tr.querySelector('.sig-input');
-  // Don't overwrite while the user is typing/editing.
   if (inp && document.activeElement !== inp && inp.dataset.dirty !== '1') {
     const next = fmtVal(s.value);
     if (inp.value !== next) inp.value = next;
@@ -134,6 +190,7 @@ async function loadSignals(){
     if (!seen.has(tr.dataset.signalId)) tr.remove();
   }
   document.getElementById('status').innerHTML = `<span class="ok">●</span> ${data.length} signals`;
+  document.getElementById('signalCount').textContent = `(${data.length})`;
 }
 
 document.getElementById('signals').addEventListener('click', async (e) => {
@@ -151,11 +208,14 @@ document.getElementById('signals').addEventListener('click', async (e) => {
       await j(`/api/signals/${encodeURIComponent(id)}/set`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value})});
     } else if (btn.dataset.act === 'release') {
       await j(`/api/signals/${encodeURIComponent(id)}/release`, {method:'POST'});
+    } else if (btn.dataset.act === 'delete') {
+      if (!confirm(`Delete signal ${id}?`)) return;
+      await j(`/api/signals/${encodeURIComponent(id)}`, {method:'DELETE'});
     }
     inp.dataset.dirty = '0';
     await loadAll();
   } catch (err) {
-    document.getElementById('status').textContent = 'Error: ' + err.message;
+    document.getElementById('status').innerHTML = `<span class="err">Error:</span> ${esc(err.message)}`;
   }
 });
 
@@ -169,15 +229,105 @@ async function loadEvents(){
 async function loadMeta(){
   try {
     const h = await j('/api/health');
-    document.getElementById('meta').textContent = `Modbus ${h.modbus.host}:${h.modbus.port} · IEC-104 ${h.iec104.host}:${h.iec104.port} (CA ${h.iec104.commonAddress})`;
+    document.getElementById('meta').textContent = `Modbus ${h.modbus.host}:${h.modbus.port} · IEC-104 ${h.iec104.host}:${h.iec104.port} (CA ${h.iec104.commonAddress}) · config: ${h.config}`;
   } catch {}
+}
+
+function toggleModbusFields(){
+  const p = document.getElementById('f_protocol').value;
+  const isModbus = p === 'modbus-tcp';
+  document.querySelectorAll('.modbus-only').forEach(el => el.style.display = isModbus ? '' : 'none');
+  const inst = document.getElementById('f_instance');
+  if (isModbus && inst.value === 'manual-iec104') inst.value = 'manual-modbus';
+  if (!isModbus && inst.value === 'manual-modbus') inst.value = 'manual-iec104';
+  if (!isModbus) document.getElementById('f_datatype').value = 'M_ME_NC_1';
+  if (isModbus && document.getElementById('f_datatype').value.startsWith('M_')) document.getElementById('f_datatype').value = 'uint16';
+}
+
+async function addSignal(){
+  const msg = document.getElementById('addMsg');
+  msg.textContent = '';
+  const protocol = document.getElementById('f_protocol').value;
+  const body = {
+    protocol,
+    instance: document.getElementById('f_instance').value.trim(),
+    id: document.getElementById('f_id').value.trim(),
+    name: document.getElementById('f_name').value.trim(),
+    address: document.getElementById('f_address').value.trim(),
+    dataType: document.getElementById('f_datatype').value.trim(),
+    value: Number(document.getElementById('f_value').value),
+    quality: document.getElementById('f_quality').value.trim(),
+    simulation: {
+      kind: document.getElementById('f_simkind').value,
+      min: Number(document.getElementById('f_simmin').value),
+      max: Number(document.getElementById('f_simmax').value),
+      periodSeconds: Number(document.getElementById('f_period').value),
+      step: 1
+    }
+  };
+  if (protocol === 'modbus-tcp') {
+    body.modbus = {
+      area: document.getElementById('f_marea').value,
+      address: Number(document.getElementById('f_maddr').value),
+      dataType: document.getElementById('f_mtype').value
+    };
+  }
+  try {
+    await j('/api/signals', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    msg.innerHTML = `<span class="ok">Signal added.</span> You can now Export/Save YAML.`;
+    document.getElementById('f_id').value = '';
+    document.getElementById('f_name').value = '';
+    await loadAll();
+  } catch (e) {
+    msg.innerHTML = `<span class="err">Error:</span> ${esc(e.message)}`;
+  }
+}
+
+async function exportYaml(){
+  const yaml = await (await fetch('/api/config/export')).text();
+  document.getElementById('yamlBox').value = yaml;
+  document.getElementById('yamlMsg').textContent = 'YAML exported from current runtime state.';
+}
+
+async function downloadYaml(){
+  const yaml = document.getElementById('yamlBox').value.trim() ? document.getElementById('yamlBox').value : await (await fetch('/api/config/export')).text();
+  const blob = new Blob([yaml], {type:'application/x-yaml'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'protolab-scenario.yaml';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function importYaml(){
+  const yaml = document.getElementById('yamlBox').value;
+  if (!yaml.trim()) { alert('Paste YAML first (or click Export YAML).'); return; }
+  if (!confirm('Import YAML and replace current runtime signals?')) return;
+  try {
+    const res = await j('/api/config/import', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({yaml})});
+    document.getElementById('yamlMsg').innerHTML = `<span class="ok">Imported.</span> signals=${res.signals} instances=${res.instances}. ${esc(res.note||'')}`;
+    await loadAll();
+  } catch (e) {
+    document.getElementById('yamlMsg').innerHTML = `<span class="err">Import error:</span> ${esc(e.message)}`;
+  }
+}
+
+async function saveYaml(){
+  const path = document.getElementById('savePath').value.trim();
+  try {
+    const res = await j('/api/config/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({path: path || null})});
+    document.getElementById('yamlMsg').innerHTML = `<span class="ok">Saved to disk:</span> ${esc(res.path)}`;
+  } catch (e) {
+    document.getElementById('yamlMsg').innerHTML = `<span class="err">Save error:</span> ${esc(e.message)}`;
+  }
 }
 
 async function loadAll(){
   try { await Promise.all([loadSignals(), loadEvents(), loadMeta()]); }
-  catch(e){ document.getElementById('status').textContent = 'Error: ' + e.message; }
+  catch(e){ document.getElementById('status').innerHTML = `<span class="err">Error:</span> ${esc(e.message)}`; }
 }
 
+toggleModbusFields();
 loadAll();
 setInterval(loadAll, 1500);
 </script>

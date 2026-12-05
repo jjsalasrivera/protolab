@@ -8,28 +8,45 @@ using ProtocolLab.Api.Protocols.Modbus;
 
 static string? ResolveConfigPath(string[] args)
 {
-    var fromEnv = Environment.GetEnvironmentVariable("PROTOCOLLAB_CONFIG");
-    if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv;
+    static string? TryResolve(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (Path.IsPathRooted(path)) return File.Exists(path) ? Path.GetFullPath(path) : null;
+        var fromCwd = Path.Combine(Directory.GetCurrentDirectory(), path);
+        if (File.Exists(fromCwd)) return Path.GetFullPath(fromCwd);
+        foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        {
+            var dir = new DirectoryInfo(start);
+            for (int i = 0; i < 8 && dir != null; i++)
+            {
+                var candidate = Path.Combine(dir.FullName, path);
+                if (File.Exists(candidate)) return Path.GetFullPath(candidate);
+                dir = dir.Parent;
+            }
+        }
+        return null;
+    }
+
+    var fromEnv = TryResolve(Environment.GetEnvironmentVariable("PROTOCOLLAB_CONFIG"));
+    if (fromEnv != null) return fromEnv;
 
     for (int i = 0; i < args.Length; i++)
     {
-        if (args[i] == "--config" && i + 1 < args.Length) return args[i + 1];
-        if (!args[i].StartsWith('-') && args[i].EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)) return args[i];
-    }
-
-    var cwdDefault = Path.Combine(Directory.GetCurrentDirectory(), "config", "demo.yaml");
-    if (File.Exists(cwdDefault)) return cwdDefault;
-
-    foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
-    {
-        var dir = new DirectoryInfo(start);
-        for (int i = 0; i < 8 && dir != null; i++)
+        if (args[i] == "--config" && i + 1 < args.Length)
         {
-            var candidate = Path.Combine(dir.FullName, "config", "demo.yaml");
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
+            var r = TryResolve(args[i + 1]);
+            if (r != null) return r;
+            return args[i + 1]; // return as-is so caller reports intended path
+        }
+        if (!args[i].StartsWith('-') && args[i].EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
+        {
+            var r = TryResolve(args[i]);
+            if (r != null) return r;
         }
     }
+
+    var cwdDefault = TryResolve(Path.Combine("config", "demo.yaml"));
+    if (cwdDefault != null) return cwdDefault;
     return null;
 }
 
@@ -85,6 +102,34 @@ app.MapPost("/api/signals/{id}/release", (string id, IProtocolLabFacade facade) 
 {
     var p = facade.ReleaseSignal(id);
     return p is null ? Results.NotFound(new { error = "signal not found" }) : Results.Ok(p);
+});
+
+app.MapPost("/api/signals", (AddSignalRequest req, IProtocolLabFacade facade) =>
+{
+    var (ok, error, signal) = facade.AddSignal(req);
+    return ok ? Results.Ok(signal) : Results.BadRequest(new { error });
+});
+
+app.MapDelete("/api/signals/{id}", (string id, IProtocolLabFacade facade) =>
+{
+    var (ok, error) = facade.RemoveSignal(id);
+    return ok ? Results.Ok(new { ok = true }) : Results.NotFound(new { error });
+});
+
+app.MapGet("/api/config/export", (IProtocolLabFacade facade) =>
+    Results.Text(facade.ExportYaml(), "application/x-yaml"));
+
+app.MapPost("/api/config/import", (ImportYamlRequest req, IProtocolLabFacade facade) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Yaml)) return Results.BadRequest(new { error = "yaml is required" });
+    var (ok, error, result) = facade.ImportYaml(req.Yaml);
+    return ok ? Results.Ok(result) : Results.BadRequest(new { error });
+});
+
+app.MapPost("/api/config/save", (SaveConfigRequest req, IProtocolLabFacade facade) =>
+{
+    var (ok, error, path) = facade.SaveConfig(req.Path);
+    return ok ? Results.Ok(new { ok = true, path }) : Results.BadRequest(new { error });
 });
 
 Console.WriteLine($"ProtocolLab web: {config.Server.WebUrl}");
