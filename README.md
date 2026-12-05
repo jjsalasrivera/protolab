@@ -24,8 +24,7 @@ Local simulator for industrial protocols with a web UI to inspect and force sign
 ## Demo video
 
 <!-- Add your demo GIF/video here (record after this refactor). Example: -->
-<!-- ![ProtocolLab demo](docs/demo.gif) -->
-_Demo video/GIF: coming soon (place `docs/demo.gif` or `docs/demo.mp4` and uncomment the line above)._
+![ProtocolLab demo](docs/demo.gif)
 
 ## Quick start
 
