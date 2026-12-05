@@ -13,7 +13,7 @@
     .card { background: #121a2f; border: 1px solid #223055; border-radius: 12px; padding: 14px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 8px; border-bottom: 1px solid #223055; text-align: left; white-space: nowrap; }
     th { color: #9fb0d0; } .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; background:#16324f; color:#93c5fd; }
-    .forced { background:#4a1d1d; color:#fca5a5; } .sim { background:#14382d; color:#86efac; } .setonce { background:#3f2f12; color:#fcd34d; }
+    .forced { background:#4a1d1d; color:#fca5a5; } .sim { background:#14382d; color:#86efac; } .setonce { background:#3f2f12; color:#fcd34d; } .written { background:#2a1f4a; color:#c4b5fd; }
     button { background:#1e3a5f; color:#eef3ff; border:1px solid #35507a; border-radius:6px; padding:5px 8px; cursor:pointer; margin-right:4px; font-size:12px; }
     button:hover { background:#2a4f7c; } button.danger { background:#4a1d1d; border-color:#7a3535; }
     input { background:#0b1224; color:#eef3ff; border:1px solid #35507a; border-radius:6px; padding:6px 8px; width:100%; }
@@ -60,8 +60,8 @@ let signals = [];
 
 function fmtTime(iso){ const d=new Date(iso); return d.toLocaleTimeString(); }
 function originPill(o){
-  const cls = o==='Forced'?'forced':(o==='SetOnce'?'setonce':'sim');
-  const label = o==='Forced'?'forzado':(o==='SetOnce'?'set una vez':'simulado');
+  const cls = o==='Forced'?'forced':(o==='SetOnce'?'setonce':(o==='WrittenByClient'?'written':'sim'));
+  const label = o==='Forced'?'forzado':(o==='SetOnce'?'set una vez':(o==='WrittenByClient'?'escrito por cliente':'simulado'));
   return `<span class="pill ${cls}">${label}</span>`;
 }
 function esc(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
