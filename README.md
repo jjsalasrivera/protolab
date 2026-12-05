@@ -2,7 +2,7 @@
 
 Local simulator for industrial protocols with a web UI to inspect and force signals in real time.
 
-> Status: **technical MVP / commercial validation in progress**. Modbus TCP works today; IEC 60870-5-104 is a minimal interoperability subset.
+> Status: **early MVP (open source, MIT)**. Modbus TCP works today; IEC 60870-5-104 is a minimal interoperability subset.
 
 ## What it does
 
@@ -31,6 +31,7 @@ Local simulator for industrial protocols with a web UI to inspect and force sign
 Requirements: .NET 10 SDK.
 
 ```bash
+git clone https://github.com/jjsalasrivera/protolab.git
 cd protolab
 dotnet run --project src/ProtocolLab.Api -- --config config/demo.yaml
 ```
@@ -41,15 +42,22 @@ Then open:
 - Modbus TCP: `127.0.0.1:15020` (port 15020 by default to avoid admin privileges; 502 is configurable)
 - IEC-104: `127.0.0.1:2404` (common address 1)
 
-### Modbus smoke test (no dependencies)
+### Smoke tests (no external dependencies)
 
-In another terminal:
+With ProtocolLab running, in another terminal:
 
 ```bash
-python3 tools/modbus_smoke.py
+python3 tools/modbus_smoke.py   # Modbus TCP: read/write and see changes in the web UI
+python3 tools/iec104_smoke.py   # IEC-104: STARTDT + interrogation + command
 ```
 
-The script reads registers/coils, writes values, and you can watch the changes live in the web UI.
+### Run with Docker
+
+```bash
+docker compose up --build
+```
+
+Uses `config/docker.yaml` (binds `0.0.0.0` inside the container) and exposes Modbus/IEC-104/Web on localhost.
 
 ## Configuration (YAML)
 
@@ -125,10 +133,15 @@ Key idea: **`SignalStore` is the single source of truth**. Protocol servers read
 - [x] In-memory simulation engine
 - [x] Real Modbus TCP (basic subset)
 - [x] Minimal IEC-104 server (interoperability subset)
+- [x] Demo GIF in README
+- [x] Docker + smoke test scripts (Modbus & IEC-104)
 - [ ] Validate IEC-104 with real clients (QTester104/lib60870/OpenMUC) and harden (S-frame/w/k/t timers, SQ, timestamps, select/execute)
-- [ ] Record demo GIF/video for README
-- [ ] CI build + release packaging
-- [ ] Extended protocol coverage / Pro features
+- [ ] CI release packaging (binaries/Docker image)
+- [ ] More protocol coverage (OPC UA / DNP3) based on real demand
+
+## Contributing / feedback
+
+Issues and real-world use cases are welcome. If you test it with a Modbus/IEC-104 client, please report what worked and what didn't.
 
 ## Disclaimer
 

@@ -9,7 +9,7 @@ RUN dotnet publish src/ProtocolLab.Api/ProtocolLab.Api.csproj -c Release -o /app
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080
-ENV PROTOCOLLAB_URL=http://0.0.0.0:8080
 COPY --from=build /app/publish .
-EXPOSE 8080
+COPY config/docker.yaml /app/config/docker.yaml
+EXPOSE 8080 15020 2404
 ENTRYPOINT ["dotnet", "ProtocolLab.Api.dll"]

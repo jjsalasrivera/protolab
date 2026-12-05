@@ -10,7 +10,7 @@ public sealed class ProtocolLabFacade(AppConfig config, ISignalStore store, stri
     {
         ok = true,
         name = "ProtocolLab",
-        version = "0.4.0-dev",
+        version = "0.1.0",
         config = configPath,
         modbus = new { enabled = config.Server.Modbus.Enabled, host = config.Server.Modbus.Host, port = config.Server.Modbus.Port },
         iec104 = new { enabled = config.Server.Iec104.Enabled, host = config.Server.Iec104.Host, port = config.Server.Iec104.Port, commonAddress = config.Server.Iec104.CommonAddress }

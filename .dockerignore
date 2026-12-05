@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.git/
+.github/
+.vscode/
+.DS_Store
+docs/demo.mov
+docs/demo.gif

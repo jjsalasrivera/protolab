@@ -3,6 +3,10 @@ services:
     build: .
     ports:
       - "127.0.0.1:8080:8080"
+      - "127.0.0.1:15020:15020"
+      - "127.0.0.1:2404:2404"
     environment:
-      - PROTOCOLLAB_URL=http://0.0.0.0:8080
+      - PROTOCOLLAB_CONFIG=/app/config/docker.yaml
+    volumes:
+      - ./config:/app/config:ro
     restart: unless-stopped

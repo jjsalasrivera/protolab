@@ -16,7 +16,7 @@
     .btn-secondary { background: white; color: #1f2a44; border: 1px solid #ccd6ea; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0; }
     .card { background: white; border: 1px solid #e3e8f2; border-radius: 14px; padding: 18px; }
-    .muted { color: #5d6a84; } .price { font-size: 30px; font-weight: 800; margin: 8px 0; }
+    .muted { color: #5d6a84; }
     code, pre { background: #eef2f8; border-radius: 8px; } code { padding: 2px 6px; }
     pre { padding: 14px; overflow: auto; } .pill { display:inline-block; padding:4px 10px; border-radius:999px; background:#eaf0ff; color:#1f5eff; font-weight:700; font-size:13px; }
     footer { margin: 30px 0 10px; color: #5d6a84; font-size: 14px; }
@@ -26,15 +26,15 @@
 <body>
   <div class="wrap">
     <div class="hero">
-      <span class="pill">Local MVP / Validation</span>
+      <span class="pill">Open source / Local MVP</span>
       <h1>Simulate Modbus and IEC-104 without depending on real equipment.</h1>
       <p class="lead">ProtocolLab is a local simulator for SCADA/integration developers. It includes a web UI to inspect signals, force values, and test your client flows faster.</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://salasrivera.gumroad.com/l/mnsdx" target="_blank" rel="noopener">Get early access (15 EUR)</a>
-        <a class="btn btn-secondary" href="https://github.com/jjsalasrivera/protolab" target="_blank" rel="noopener">View repo on GitHub</a>
-        <a class="btn btn-secondary" href="mailto:jsalasr@gmail.com?subject=ProtocolLab%20-%20Notify%20me&body=Hi%2C%20please%20notify%20me%20about%20ProtocolLab%20updates.%0A%0AMy%20use%20case%3A%20" >Notify me</a>
+        <a class="btn btn-primary" href="https://github.com/jjsalasrivera/protolab" target="_blank" rel="noopener">View on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/jjsalasrivera/protolab#quick-start" target="_blank" rel="noopener">Quick start</a>
+        <a class="btn btn-secondary" href="mailto:jsalasr@gmail.com?subject=ProtocolLab%20-%20Feedback&body=Hi%2C%20I%20tried%20ProtocolLab.%0A%0AMy%20use%20case%3A%20%0AProtocol%20(Modbus%2FIEC-104)%3A%20%0AWhat%20I%20need%3A%20">Send feedback</a>
       </div>
-      <p class="muted">Runs locally. No cloud. No real device required. Early-access validation phase.</p>
+      <p class="muted">Runs locally. No cloud. No telemetry. Free and open source (MIT).</p>
     </div>
 
     <div class="grid">
@@ -60,19 +60,18 @@
           <li>IEC-104 server (minimal subset: STARTDT/TESTFR, interrogation, periodic data, basic commands)</li>
           <li>Web UI: signal viewer + Force / Set once / Release</li>
           <li>Event log + YAML config</li>
-          <li>Local Docker/run with .NET</li>
+          <li>Local run with .NET or Docker</li>
         </ul>
       </div>
       <div class="card">
-        <h3>Early access (validation)</h3>
-        <div class="price">15 EUR</div>
-        <p class="muted">Early-bird price for first users (public planned price: 19 EUR). Manual Pro pack delivery while validation is running.</p>
+        <h3>Project status</h3>
+        <p class="muted">Free, open source (MIT). Built from real SCADA integration needs.</p>
         <ul>
-          <li>Pro pack (YAML templates/recipes)</li>
-          <li>Priority email support (best effort)</li>
-          <li>Name in supporters/credits (optional)</li>
+          <li>Modbus TCP: usable for local client testing</li>
+          <li>IEC-104: minimal interoperability subset (not certified)</li>
+          <li>Feedback and real use cases are welcome</li>
         </ul>
-        <p><a class="btn btn-primary" href="https://salasrivera.gumroad.com/l/mnsdx" target="_blank" rel="noopener">Buy on Gumroad</a></p>
+        <p><a class="btn btn-primary" href="https://github.com/jjsalasrivera/protolab" target="_blank" rel="noopener">Get the code</a></p>
       </div>
     </div>
 
@@ -82,16 +81,16 @@
 cd protolab
 dotnet run --project src/ProtocolLab.Api -- --config config/demo.yaml
 # Open http://127.0.0.1:8080</code></pre>
-      <p class="muted">Requirements: .NET 10 SDK. The public repo contains the core/MVP and docs. The Pro pack is delivered via Gumroad during validation.</p>
+      <p class="muted">Requirements: .NET 10 SDK. Modbus: <code>127.0.0.1:15020</code>. IEC-104: <code>127.0.0.1:2404</code>.</p>
     </div>
 
     <div class="card" style="margin-top:16px;">
       <h3>Honest status</h3>
-      <p class="muted">This is an early MVP. IEC-104 is a minimal interoperability subset (not certified, not full protocol coverage). The goal is to validate real use cases before expanding coverage (more ASDU types, timers/sequence hardening, OPC UA/DNP3 roadmap, etc.).</p>
+      <p class="muted">This is an early MVP. IEC-104 is a minimal interoperability subset (not certified, not full protocol coverage). The goal is to be useful for local integration testing and improve based on real use cases.</p>
     </div>
 
     <footer>
-      <p>ProtocolLab · Created by Juan Jesús Salas. <a href="https://github.com/jjsalasrivera/protolab">GitHub</a> · Contact: <a href="mailto:jjsalasrivera@gmail.com">jjsalasrivera@gmail.com</a></p>
+      <p>ProtocolLab · Created by Juan Jesús Salas. <a href="https://github.com/jjsalasrivera/protolab">GitHub</a> · Contact: <a href="mailto:jsalasr@gmail.com">jsalasr@gmail.com</a></p>
     </footer>
   </div>
 </body>
