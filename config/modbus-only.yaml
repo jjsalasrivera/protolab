@@ -1,0 +1,46 @@
+# Modbus-only example (handy if you don't need IEC-104)
+server:
+  webUrl: "http://127.0.0.1:8080"
+  modbus:
+    enabled: true
+    host: "127.0.0.1"
+    port: 15020
+  iec104:
+    enabled: false
+    host: "127.0.0.1"
+    port: 2404
+    commonAddress: 1
+    periodicSeconds: 5
+
+instances:
+  - name: plant-modbus
+    protocol: modbus-tcp
+    signals:
+      - id: modbus.plant.hr40001
+        name: PLANT.P_ACTIVE_KW
+        address: "HR40001"
+        dataType: float32
+        value: 1200
+        simulation: { kind: sine, min: 800, max: 1600, periodSeconds: 120 }
+        modbus: { area: holding_register, address: 0, dataType: float32 }
+      - id: modbus.plant.hr40003
+        name: PLANT.P_REACTIVE_KVAR
+        address: "HR40003"
+        dataType: float32
+        value: 100
+        simulation: { kind: random, min: 50, max: 150, periodSeconds: 10 }
+        modbus: { area: holding_register, address: 2, dataType: float32 }
+      - id: modbus.plant.hr40005
+        name: PLANT.VOLTAGE_V
+        address: "HR40005"
+        dataType: uint16
+        value: 400
+        simulation: { kind: random, min: 395, max: 405, periodSeconds: 10 }
+        modbus: { area: holding_register, address: 4, dataType: uint16 }
+      - id: modbus.plant.c00001
+        name: BREAKER.MAIN.CLOSE_CMD
+        address: "C00001"
+        dataType: bool
+        value: 1
+        simulation: { kind: constant, min: 1, max: 1 }
+        modbus: { area: coil, address: 0, dataType: bool }

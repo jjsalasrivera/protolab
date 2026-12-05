@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        rid: [linux-x64, osx-x64, osx-arm64, win-x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish ${{ matrix.rid }}
+        run: dotnet publish src/ProtocolLab.Api/ProtocolLab.Api.csproj -c Release -r ${{ matrix.rid }} --self-contained false -o publish/${{ matrix.rid }} /p:UseAppHost=true
+      - name: Add config examples
+        run: |
+          mkdir -p publish/${{ matrix.rid }}/config
+          cp config/demo.yaml config/modbus-only.yaml config/iec104-only.yaml config/docker.yaml publish/${{ matrix.rid }}/config/
+          cp README.md LICENSE publish/${{ matrix.rid }}/
+      - name: Package
+        shell: bash
+        run: |
+          cd publish
+          NAME="protolab-${{ github.ref_name }}-${{ matrix.rid }}"
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            (cd "${{ matrix.rid }}" && python3 -m zipfile -c "../${NAME}.zip" .)
+          else
+            tar -czf "${NAME}.tar.gz" -C "${{ matrix.rid }}" .
+          fi
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: protolab-${{ matrix.rid }}
+          path: publish/protolab-*

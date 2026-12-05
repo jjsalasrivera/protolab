@@ -61,7 +61,7 @@ Uses `config/docker.yaml` (binds `0.0.0.0` inside the container) and exposes Mod
 
 ## Configuration (YAML)
 
-See `config/demo.yaml`. Example:
+See `config/demo.yaml` (full demo), `config/modbus-only.yaml`, or `config/iec104-only.yaml`. Example:
 
 ```yaml
 server:
@@ -135,8 +135,9 @@ Key idea: **`SignalStore` is the single source of truth**. Protocol servers read
 - [x] Minimal IEC-104 server (interoperability subset)
 - [x] Demo GIF in README
 - [x] Docker + smoke test scripts (Modbus & IEC-104)
+- [x] Example configs (demo / Modbus-only / IEC-104-only)
+- [x] Release workflow (publish binaries on tag)
 - [ ] Validate IEC-104 with real clients (QTester104/lib60870/OpenMUC) and harden (S-frame/w/k/t timers, SQ, timestamps, select/execute)
-- [ ] CI release packaging (binaries/Docker image)
 - [ ] More protocol coverage (OPC UA / DNP3) based on real demand
 
 ## Contributing / feedback
