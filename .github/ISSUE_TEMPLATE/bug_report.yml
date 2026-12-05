@@ -1,0 +1,41 @@
+name: Bug report / interop issue
+description: Report a problem testing ProtocolLab with a Modbus/IEC-104 client
+labels: ["bug"]
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Client / tool
+      description: Name and version (e.g. QTester104, lib60870, Modbus poller, custom client)
+      placeholder: QTester104 x.y
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Protocol
+      options:
+        - Modbus TCP
+        - IEC-104
+        - Web UI / config
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / logs
+      description: Include steps, config snippet (YAML), and any logs/screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      placeholder: OS, .NET version / Docker, ProtocolLab version or commit

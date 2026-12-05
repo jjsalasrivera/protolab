@@ -1,80 +1,135 @@
 server:
-  webUrl: "http://127.0.0.1:8080"
+  webUrl: http://127.0.0.1:8080
   modbus:
     enabled: true
-    host: "127.0.0.1"
+    host: 127.0.0.1
     port: 15020
   iec104:
     enabled: true
-    host: "127.0.0.1"
+    host: 127.0.0.1
     port: 2404
     commonAddress: 1
     periodicSeconds: 5
-
 instances:
-  - name: demo-modbus
-    protocol: modbus-tcp
-    signals:
-      - id: modbus.demo.hr40001
-        name: PLANT.P_ACTIVE_KW
-        address: "HR40001"
-        dataType: float32
-        value: 1200
-        simulation: { kind: sine, min: 800, max: 1600, periodSeconds: 120 }
-        modbus: { area: holding_register, address: 0, dataType: float32 }
-
-      - id: modbus.demo.hr40003
-        name: PLANT.P_REACTIVE_KVAR
-        address: "HR40003"
-        dataType: float32
-        value: 100
-        simulation: { kind: random, min: 50, max: 150, periodSeconds: 10 }
-        modbus: { area: holding_register, address: 2, dataType: float32 }
-
-      - id: modbus.demo.hr40005
-        name: PLANT.VOLTAGE_V
-        address: "HR40005"
-        dataType: uint16
-        value: 400
-        simulation: { kind: random, min: 395, max: 405, periodSeconds: 10 }
-        modbus: { area: holding_register, address: 4, dataType: uint16 }
-
-      - id: modbus.demo.c00001
-        name: BREAKER.MAIN.CLOSE_CMD
-        address: "C00001"
-        dataType: bool
-        value: 1
-        simulation: { kind: constant, min: 1, max: 1 }
-        modbus: { area: coil, address: 0, dataType: bool }
-
-      - id: modbus.demo.di00001
-        name: BREAKER.MAIN.CLOSED
-        address: "DI00001"
-        dataType: bool
-        value: 1
-        simulation: { kind: constant, min: 1, max: 1 }
-        modbus: { area: discrete_input, address: 0, dataType: bool }
-
-  - name: demo-iec104
-    protocol: iec104
-    signals:
-      - id: iec104.demo.ioa10023
-        name: INV01.P_ACTIVE
-        address: "IOA10023"
-        dataType: M_ME_NC_1
-        value: 1234.5
-        simulation: { kind: sine, min: 900, max: 1500, periodSeconds: 90 }
-
-      - id: iec104.demo.ioa10001
-        name: INV01.STATUS
-        address: "IOA10001"
-        dataType: M_SP_NA_1
-        value: 1
-        simulation: { kind: constant, min: 1, max: 1 }
-
-      - id: iec104.demo.ioa10030
-        name: GRID.FREQ_HZ
-        address: "IOA10030"
-        dataType: M_ME_NC_1
-        value: 50.0
-        simulation: { kind: random, min: 49.9, max: 50.1, periodSeconds: 5 }
+- name: demo-modbus
+  protocol: modbus-tcp
+  signals:
+  - id: modbus.demo.c00001
+    name: BREAKER.MAIN.CLOSE_CMD
+    address: C00001
+    dataType: bool
+    value: 1
+    quality: GOOD
+    simulation:
+      kind: constant
+      min: 1
+      max: 1
+      periodSeconds: 60
+      step: 1
+    modbus:
+      area: coil
+      address: 0
+      dataType: bool
+  - id: modbus.demo.di00001
+    name: BREAKER.MAIN.CLOSED
+    address: DI00001
+    dataType: bool
+    value: 1
+    quality: GOOD
+    simulation:
+      kind: constant
+      min: 1
+      max: 1
+      periodSeconds: 60
+      step: 1
+    modbus:
+      area: discrete_input
+      address: 0
+      dataType: bool
+  - id: modbus.demo.hr40001
+    name: PLANT.P_ACTIVE_KW
+    address: HR40001
+    dataType: float32
+    value: 1200
+    quality: GOOD
+    simulation:
+      kind: sine
+      min: 800
+      max: 1600
+      periodSeconds: 120
+      step: 1
+    modbus:
+      area: holding_register
+      address: 0
+      dataType: float32
+  - id: modbus.demo.hr40003
+    name: PLANT.P_REACTIVE_KVAR
+    address: HR40003
+    dataType: float32
+    value: 100
+    quality: GOOD
+    simulation:
+      kind: random
+      min: 50
+      max: 150
+      periodSeconds: 10
+      step: 1
+    modbus:
+      area: holding_register
+      address: 2
+      dataType: float32
+  - id: modbus.demo.hr40005
+    name: PLANT.VOLTAGE_V
+    address: HR40005
+    dataType: uint16
+    value: 400
+    quality: GOOD
+    simulation:
+      kind: random
+      min: 395
+      max: 405
+      periodSeconds: 10
+      step: 1
+    modbus:
+      area: holding_register
+      address: 4
+      dataType: uint16
+- name: demo-iec104
+  protocol: iec104
+  signals:
+  - id: iec104.demo.ioa10001
+    name: INV01.STATUS
+    address: IOA10001
+    dataType: M_SP_NA_1
+    value: 1
+    quality: GOOD
+    simulation:
+      kind: constant
+      min: 1
+      max: 1
+      periodSeconds: 60
+      step: 1
+  - id: iec104.demo.ioa10023
+    name: INV01.P_ACTIVE
+    address: IOA10023
+    dataType: M_ME_NC_1
+    value: 1234.5
+    quality: GOOD
+    simulation:
+      kind: sine
+      min: 900
+      max: 1500
+      periodSeconds: 90
+      step: 1
+  - id: iec104.demo.ioa10030
+    name: GRID.FREQ_HZ
+    address: IOA10030
+    dataType: M_ME_NC_1
+    value: 50.0
+    quality: GOOD
+    simulation:
+      kind: random
+      min: 49.9
+      max: 50.1
+      periodSeconds: 5
+      step: 1

@@ -2,7 +2,7 @@
 
 Local simulator for industrial protocols with a web UI to inspect and force signals in real time.
 
-> Status: **early MVP (open source, MIT)**. Modbus TCP works today; IEC 60870-5-104 is a minimal interoperability subset.
+> Status: **early MVP (open source, MIT)**. Modbus TCP works today; IEC 60870-5-104 is a minimal interoperability subset that has been validated against a real IEC-104 client for basic flows (start/interrogation/command). It is **not certified and not full protocol coverage**.
 
 ## What it does
 
@@ -132,24 +132,39 @@ Key idea: **`SignalStore` is the single source of truth**. Protocol servers read
 - `POST /api/signals/{id}/set` body: `{ "value": 123.4 }`
 - `POST /api/signals/{id}/release`
 
+## Free vs Pro (planned)
+
+**Free (MIT, this repo):** the local simulator core — Modbus TCP subset, IEC-104 minimal subset, web UI (viewer/force/set/release), YAML config, simulation profiles, Docker, smoke scripts, and source code.
+
+**Pro (planned, paid):** convenience packs on top of the free core — ready-to-use scenarios/templates, fault-injection/replay packs, CI examples, and guided setup material. The free core is intended to remain usable on its own.
+
 ## Roadmap
 
 - [x] Local web UI (signal viewer + force/set/release + events)
 - [x] In-memory simulation engine
 - [x] Real Modbus TCP (basic subset)
-- [x] Minimal IEC-104 server (interoperability subset)
+- [x] Minimal IEC-104 server (interoperability subset, validated with a real client for basic flows)
 - [x] Demo GIF in README
 - [x] Docker + smoke test scripts (Modbus & IEC-104)
 - [x] Example configs (demo / Modbus-only / IEC-104-only)
 - [x] Release workflow (publish binaries on tag)
 - [x] Scenario management: add signal in web + export/import YAML + save to disk
-- [ ] Validate IEC-104 with real clients (QTester104/lib60870/OpenMUC) and harden (S-frame/w/k/t timers, SQ, timestamps, select/execute)
+- [x] Automated tests (core store) + CI test step
+- [ ] Harden IEC-104 further (S-frame/w/k/t timers, SQ, timestamps, select/execute)
 - [ ] More protocol coverage (OPC UA / DNP3) based on real demand
 
 ## Contributing / feedback
 
-Issues and real-world use cases are welcome. If you test it with a Modbus/IEC-104 client, please report what worked and what didn't.
+Issues and real-world use cases are welcome:
+- Bug reports / feature requests: https://github.com/jjsalasrivera/protolab/issues
+- When reporting IEC-104/Modbus interop, include: client name/version, config YAML, steps, and the observed vs expected behavior.
+
+If you test it with a Modbus/IEC-104 client, please report what worked and what didn't (even "worked with client X" is useful).
 
 ## Disclaimer
 
 For local testing and integration development only. IEC-104 support is a minimal subset and not certified. Use at your own risk in lab environments.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
