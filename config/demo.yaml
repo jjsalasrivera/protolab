@@ -4,6 +4,12 @@ server:
     enabled: true
     host: "127.0.0.1"
     port: 15020
+  iec104:
+    enabled: true
+    host: "127.0.0.1"
+    port: 2404
+    commonAddress: 1
+    periodicSeconds: 5
 
 instances:
   - name: demo-modbus

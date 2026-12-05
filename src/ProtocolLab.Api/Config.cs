@@ -68,6 +68,7 @@ public sealed class ServerConfig
 {
     public string WebUrl { get; set; } = "http://127.0.0.1:8080";
     public ModbusServerConfig Modbus { get; set; } = new();
+    public Iec104ServerConfig Iec104 { get; set; } = new();
 }
 
 public sealed class ModbusServerConfig
@@ -75,6 +76,15 @@ public sealed class ModbusServerConfig
     public bool Enabled { get; set; } = true;
     public string Host { get; set; } = "127.0.0.1";
     public int Port { get; set; } = 15020;
+}
+
+public sealed class Iec104ServerConfig
+{
+    public bool Enabled { get; set; } = true;
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 2404;
+    public int CommonAddress { get; set; } = 1;
+    public int PeriodicSeconds { get; set; } = 5;
 }
 
 public sealed class InstanceConfig

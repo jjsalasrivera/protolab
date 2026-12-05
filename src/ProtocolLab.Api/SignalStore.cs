@@ -61,6 +61,31 @@ public sealed class SignalStore
         => _signals.Values.Where(s => s.Modbus != null && string.Equals(s.Modbus.Area, area, StringComparison.OrdinalIgnoreCase))
             .OrderBy(s => s.Modbus!.Address);
 
+    public IEnumerable<SignalPoint> GetIec104Signals()
+        => _signals.Values.Where(s => string.Equals(s.Protocol, "iec104", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(s => s.Address);
+
+    public bool TryWriteFromIec104(int ioa, double value, string source = "iec104")
+    {
+        var p = _signals.Values.FirstOrDefault(s => string.Equals(s.Protocol, "iec104", StringComparison.OrdinalIgnoreCase) && ParseIoa(s.Address) == ioa);
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "IEC104_WRITE", p.Id, $"ioa={ioa} value={value}");
+        return true;
+    }
+
+    public static int ParseIoa(string address)
+    {
+        var digits = new string(address.Where(char.IsDigit).ToArray());
+        return int.TryParse(digits, out var v) ? v : 0;
+    }
+
     public bool TryForce(string id, double value, string? quality, string source)
     {
         if (!_signals.TryGetValue(id, out var p)) return false;

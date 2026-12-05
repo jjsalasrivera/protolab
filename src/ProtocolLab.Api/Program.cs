@@ -11,6 +11,9 @@ static string? ResolveConfigPath(string[] args)
         if (!args[i].StartsWith("-") && args[i].EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)) return args[i];
     }
 
+    var cwdDefault = Path.Combine(Directory.GetCurrentDirectory(), "config", "demo.yaml");
+    if (File.Exists(cwdDefault)) return cwdDefault;
+
     foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
     {
         var dir = new DirectoryInfo(start);
@@ -52,6 +55,8 @@ builder.Services.AddSingleton<SignalStore>();
 builder.Services.AddHostedService<SimulationWorker>();
 if (config.Server.Modbus.Enabled)
     builder.Services.AddHostedService<ModbusTcpHostedService>();
+if (config.Server.Iec104.Enabled)
+    builder.Services.AddHostedService<Iec104ServerHostedService>();
 
 var app = builder.Build();
 
@@ -62,9 +67,10 @@ app.MapGet("/api/health", (AppConfig cfg) => Results.Ok(new
 {
     ok = true,
     name = "ProtocolLab",
-    version = "0.3.0-dev",
+    version = "0.4.0-dev",
     config = configPath,
-    modbus = new { enabled = cfg.Server.Modbus.Enabled, host = cfg.Server.Modbus.Host, port = cfg.Server.Modbus.Port }
+    modbus = new { enabled = cfg.Server.Modbus.Enabled, host = cfg.Server.Modbus.Host, port = cfg.Server.Modbus.Port },
+    iec104 = new { enabled = cfg.Server.Iec104.Enabled, host = cfg.Server.Iec104.Host, port = cfg.Server.Iec104.Port, commonAddress = cfg.Server.Iec104.CommonAddress }
 }));
 
 app.MapGet("/api/config", (AppConfig cfg) => Results.Ok(new

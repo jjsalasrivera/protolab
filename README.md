@@ -16,7 +16,7 @@ Laboratorio local para simular protocolos industriales (Modbus TCP ahora, IEC-10
 - Mapa Modbus <-> señales del visor
 - Configuración por YAML (`config/demo.yaml`)
 
-**No implementa aún IEC-104 real** (hay señales demo IEC-104 visibles/forzables en la UI, pero no servidor de protocolo).
+**IEC-104 (subset mínimo):** servidor TCP con STARTDT/TESTFR, interrogación general (C_IC_NA_1), envío periódico/espontáneo de M_SP_NA_1/M_DP_NA_1/M_ME_NC_1 y comandos básicos (C_SC_NA_1/C_DC_NA_1/C_SE_NC_1) + clock sync. No es implementación completa de norma.
 
 ## Demo rápida
 
