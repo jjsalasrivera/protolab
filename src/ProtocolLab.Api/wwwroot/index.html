@@ -9,19 +9,21 @@
     header { padding: 16px 20px; border-bottom: 1px solid #223055; background: #111a2f; position: sticky; top: 0; }
     h1 { margin: 0; font-size: 20px; } .sub { color: #9fb0d0; font-size: 13px; margin-top: 4px; }
     main { padding: 20px; max-width: 1400px; margin: 0 auto; }
-    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; } @media (max-width: 1000px){ .grid{grid-template-columns:1fr;} }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; } @media (max-width: 1100px){ .grid{grid-template-columns:1fr;} }
     .card { background: #121a2f; border: 1px solid #223055; border-radius: 12px; padding: 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 8px; border-bottom: 1px solid #223055; text-align: left; white-space: nowrap; }
-    th { color: #9fb0d0; } .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; background:#16324f; color:#93c5fd; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 8px 6px; border-bottom: 1px solid #223055; text-align: left; white-space: nowrap; vertical-align: middle; }
+    th { color: #9fb0d0; } .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; background:#16324f; color:#93c5fd; display:inline-block; }
     .forced { background:#4a1d1d; color:#fca5a5; } .sim { background:#14382d; color:#86efac; } .setonce { background:#3f2f12; color:#fcd34d; } .written { background:#2a1f4a; color:#c4b5fd; }
-    button { background:#2563eb; color:white; border:0; padding:6px 10px; border-radius:8px; cursor:pointer; font-size:12px; }
+    button { background:#2563eb; color:white; border:0; padding:6px 8px; border-radius:8px; cursor:pointer; font-size:12px; white-space:nowrap; }
     button.secondary { background:#334155; } button.warn { background:#b45309; }
-    input { background:#0b1224; color:#eef3ff; border:1px solid #33466d; border-radius:8px; padding:6px 8px; width:90px; }
-    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .muted { color:#9fb0d0; font-size:12px; }
+    button:hover { filter: brightness(1.08); }
+    input { background:#0b1224; color:#eef3ff; border:1px solid #33466d; border-radius:8px; padding:6px 7px; width:84px; font-size:12px; }
+    .row { display:flex; gap:6px; align-items:center; flex-wrap:nowrap; } .muted { color:#9fb0d0; font-size:12px; }
     .events { max-height: 520px; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
     .event { padding:6px 0; border-bottom:1px solid #1d2942; } .ok { color:#86efac; }
     .toolbar { display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
-    a { color:#93c5fd; }
+    .actions-col { min-width: 290px; }
+    code { background:#0b1224; padding:1px 5px; border-radius:5px; }
   </style>
 </head>
 <body>
@@ -41,14 +43,16 @@
     <div class="grid">
       <div class="card">
         <h3 style="margin:0 0 10px 0; font-size:15px;">Signals</h3>
+        <div style="overflow:auto;">
         <table>
           <thead>
             <tr>
-              <th>Protocol</th><th>Name</th><th>Address</th><th>Value</th><th>Quality</th><th>Origin</th><th>Updated</th><th>Action</th>
+              <th>Protocol</th><th>Name</th><th>Address</th><th>Value</th><th>Quality</th><th>Origin</th><th>Updated</th><th class="actions-col">Action</th>
             </tr>
           </thead>
           <tbody id="signals"></tbody>
         </table>
+        </div>
       </div>
       <div class="card">
         <h3 style="margin:0 0 10px 0; font-size:15px;">Events</h3>
@@ -72,42 +76,93 @@ function originPill(o){
 }
 
 function fmtTs(ts){ try { return new Date(ts).toLocaleTimeString(); } catch { return ts; } }
+function fmtVal(v){ const n = Number(v); if (Number.isNaN(n)) return v; const s = n.toFixed(3); return s.replace(/\.?0+$/,''); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+function rowHtml(s){
+  return `
+    <td><span class="pill">${esc(s.protocol)}</span></td>
+    <td title="${esc(s.id)}">${esc(s.name)}</td>
+    <td>${esc(s.address)}</td>
+    <td class="c-value"><strong>${fmtVal(s.value)}</strong></td>
+    <td class="c-quality">${esc(s.quality)}</td>
+    <td class="c-origin">${originPill(s.origin)}</td>
+    <td class="muted c-ts">${fmtTs(s.timestamp)}</td>
+    <td>
+      <div class="row">
+        <input class="sig-input" type="number" step="any" value="${fmtVal(s.value)}" />
+        <button data-act="force">Force</button>
+        <button class="warn" data-act="set">Set once</button>
+        <button class="secondary" data-act="release">Release</button>
+      </div>
+    </td>`;
+}
+
+function updateRow(tr, s){
+  tr.querySelector('.c-value').innerHTML = `<strong>${fmtVal(s.value)}</strong>`;
+  tr.querySelector('.c-quality').textContent = s.quality;
+  tr.querySelector('.c-origin').innerHTML = originPill(s.origin);
+  tr.querySelector('.c-ts').textContent = fmtTs(s.timestamp);
+  const inp = tr.querySelector('.sig-input');
+  // Don't overwrite while the user is typing/editing.
+  if (inp && document.activeElement !== inp && inp.dataset.dirty !== '1') {
+    const next = fmtVal(s.value);
+    if (inp.value !== next) inp.value = next;
+  }
+}
 
 async function loadSignals(){
   const data = await j('/api/signals');
   const tbody = document.getElementById('signals');
-  tbody.innerHTML = data.map(s => `
-    <tr>
-      <td><span class="pill">${s.protocol}</span></td>
-      <td title="${s.id}">${s.name}</td>
-      <td>${s.address}</td>
-      <td><strong>${Number(s.value).toFixed(3).replace(/\.000$/,'')}</strong></td>
-      <td>${s.quality}</td>
-      <td>${originPill(s.origin)}</td>
-      <td class="muted">${fmtTs(s.timestamp)}</td>
-      <td>
-        <div class="row">
-          <input id="v_${cssId(s.id)}" type="number" step="any" value="${s.value}" />
-          <button onclick="forceSignal('${s.id}')">Force</button>
-          <button class="warn" onclick="setOnce('${s.id}')">Set once</button>
-          <button class="secondary" onclick="releaseSignal('${s.id}')">Release</button>
-        </div>
-      </td>
-    </tr>`).join('');
+  const seen = new Set();
+  for (const s of data) {
+    seen.add(s.id);
+    let tr = tbody.querySelector(`tr[data-signal-id="${CSS.escape(s.id)}"]`);
+    if (!tr) {
+      tr = document.createElement('tr');
+      tr.dataset.signalId = s.id;
+      tr.innerHTML = rowHtml(s);
+      const inp = tr.querySelector('.sig-input');
+      inp.addEventListener('input', () => { inp.dataset.dirty = '1'; });
+      inp.addEventListener('focus', () => { inp.dataset.dirty = '1'; });
+      tbody.appendChild(tr);
+    } else {
+      updateRow(tr, s);
+    }
+  }
+  for (const tr of [...tbody.querySelectorAll('tr[data-signal-id]')]) {
+    if (!seen.has(tr.dataset.signalId)) tr.remove();
+  }
   document.getElementById('status').innerHTML = `<span class="ok">●</span> ${data.length} signals`;
 }
 
-function cssId(id){ return id.replace(/[^a-zA-Z0-9_-]/g,'_'); }
-function valFor(id){ return Number(document.getElementById('v_'+cssId(id)).value); }
-
-async function forceSignal(id){ await j(`/api/signals/${encodeURIComponent(id)}/force`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value: valFor(id)})}); await loadAll(); }
-async function setOnce(id){ await j(`/api/signals/${encodeURIComponent(id)}/set`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value: valFor(id)})}); await loadAll(); }
-async function releaseSignal(id){ await j(`/api/signals/${encodeURIComponent(id)}/release`, {method:'POST'}); await loadAll(); }
+document.getElementById('signals').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const tr = btn.closest('tr[data-signal-id]');
+  if (!tr) return;
+  const id = tr.dataset.signalId;
+  const inp = tr.querySelector('.sig-input');
+  const value = Number(inp.value);
+  try {
+    if (btn.dataset.act === 'force') {
+      await j(`/api/signals/${encodeURIComponent(id)}/force`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value})});
+    } else if (btn.dataset.act === 'set') {
+      await j(`/api/signals/${encodeURIComponent(id)}/set`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({value})});
+    } else if (btn.dataset.act === 'release') {
+      await j(`/api/signals/${encodeURIComponent(id)}/release`, {method:'POST'});
+    }
+    inp.dataset.dirty = '0';
+    await loadAll();
+  } catch (err) {
+    document.getElementById('status').textContent = 'Error: ' + err.message;
+  }
+});
 
 async function loadEvents(){
   const ev = await j('/api/events');
   document.getElementById('events').innerHTML = ev.map(e => `
-    <div class="event"><span class="muted">${fmtTs(e.timestamp)}</span> <span class="pill">${e.source}</span> <strong>${e.action}</strong> ${e.signalId} <span class="muted">${e.details||''}</span></div>
+    <div class="event"><span class="muted">${fmtTs(e.timestamp)}</span> <span class="pill">${esc(e.source)}</span> <strong>${esc(e.action)}</strong> ${esc(e.signalId)} <span class="muted">${esc(e.details||'')}</span></div>
   `).join('') || '<div class="muted">No events yet.</div>';
 }
 
