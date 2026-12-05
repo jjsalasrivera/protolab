@@ -1,7 +1,7 @@
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
-namespace ProtocolLab.Api;
+namespace ProtocolLab.Api.Core.Configuration;
 
 public sealed class AppConfig
 {
@@ -108,7 +108,7 @@ public sealed class SignalConfig
 
 public sealed class SimulationConfig
 {
-    public string Kind { get; set; } = "constant"; // constant,sine,ramp,random
+    public string Kind { get; set; } = "constant";
     public double Min { get; set; }
     public double Max { get; set; } = 100;
     public double PeriodSeconds { get; set; } = 60;
@@ -117,7 +117,7 @@ public sealed class SimulationConfig
 
 public sealed class ModbusConfig
 {
-    public string Area { get; set; } = "holding_register"; // coil,discrete_input,holding_register,input_register
+    public string Area { get; set; } = "holding_register";
     public ushort Address { get; set; }
-    public string DataType { get; set; } = "uint16"; // bool,uint16,int16,float32
+    public string DataType { get; set; } = "uint16";
 }

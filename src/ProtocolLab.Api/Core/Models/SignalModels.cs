@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace ProtocolLab.Api;
+namespace ProtocolLab.Api.Core.Models;
 
 public enum SignalOrigin { Simulation, Forced, WrittenByClient, SetOnce }
 
@@ -18,8 +18,6 @@ public sealed class SignalPoint
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public SignalOrigin Origin { get; set; } = SignalOrigin.Simulation;
     public required SimulationProfile Profile { get; init; }
-
-    // Modbus mapping (optional)
     public ModbusMapping? Modbus { get; init; }
 }
 

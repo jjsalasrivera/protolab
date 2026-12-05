@@ -2,7 +2,11 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 
-namespace ProtocolLab.Api;
+using ProtocolLab.Api.Core.Configuration;
+using ProtocolLab.Api.Core.Models;
+using ProtocolLab.Api.Core.Signals;
+
+namespace ProtocolLab.Api.Protocols.Modbus;
 
 /// <summary>
 /// Minimal Modbus TCP server for demo purposes.
@@ -11,7 +15,7 @@ namespace ProtocolLab.Api;
 /// FC15 Write Multiple Coils, FC16 Write Multiple Registers.
 /// Not a full protocol implementation; intended for local simulation.
 /// </summary>
-public sealed class ModbusTcpHostedService(SignalStore store, AppConfig config, ILogger<ModbusTcpHostedService> logger) : BackgroundService
+public sealed class ModbusTcpServer(ISignalStore store, AppConfig config, ILogger<ModbusTcpServer> logger) : BackgroundService, IModbusTcpServer
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

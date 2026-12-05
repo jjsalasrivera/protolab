@@ -2,7 +2,11 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 
-namespace ProtocolLab.Api;
+using ProtocolLab.Api.Core.Configuration;
+using ProtocolLab.Api.Core.Models;
+using ProtocolLab.Api.Core.Signals;
+
+namespace ProtocolLab.Api.Protocols.Iec104;
 
 /// <summary>
 /// Minimal IEC 60870-5-104 server (controlled station) for local simulation.
@@ -10,7 +14,7 @@ namespace ProtocolLab.Api;
 /// for M_SP_NA_1, M_DP_NA_1, M_ME_NC_1, and basic commands C_SC_NA_1/C_DC_NA_1/C_SE_NC_1.
 /// Not a full standard implementation; intended for local driver testing.
 /// </summary>
-public sealed class Iec104ServerHostedService(SignalStore store, AppConfig config, ILogger<Iec104ServerHostedService> logger) : BackgroundService
+public sealed class Iec104Server(ISignalStore store, AppConfig config, ILogger<Iec104Server> logger) : BackgroundService, IIec104Server
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

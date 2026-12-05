@@ -1,6 +1,8 @@
-namespace ProtocolLab.Api;
+using ProtocolLab.Api.Core.Simulation;
 
-public sealed class SimulationWorker(SignalStore store, ILogger<SimulationWorker> logger) : BackgroundService
+namespace ProtocolLab.Api.Core.Simulation;
+
+public sealed class SimulationWorker(ISimulationEngine simulation, ILogger<SimulationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -8,7 +10,7 @@ public sealed class SimulationWorker(SignalStore store, ILogger<SimulationWorker
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            store.ApplySimulationTick(DateTimeOffset.Now);
+            simulation.Tick(DateTimeOffset.Now);
         }
     }
 }

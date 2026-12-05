@@ -1,51 +1,60 @@
-# ProtocolLab (MVP en construcción)
+# ProtocolLab
 
-Laboratorio local para simular protocolos industriales (Modbus TCP ahora, IEC-104 siguiente), ver señales en tiempo real y forzar valores desde una web local.
+Local simulator for industrial protocols with a web UI to inspect and force signals in real time.
 
-> Estado: **MVP técnico en construcción**. La validación comercial está en curso (Gumroad beta).
+> Status: **technical MVP / commercial validation in progress**. Modbus TCP works today; IEC 60870-5-104 is a minimal interoperability subset.
 
-## Qué hay ahora (Slice 2/3)
+## What it does
 
-- API local ASP.NET Core (.NET 10)
-- UI web local en `http://127.0.0.1:8080`
-- Visor de señales con actualización cada 1 s
-- Acciones manuales: **Forzar / Set una vez / Liberar**
-- Log de eventos
-- Simulación en memoria (constante/seno/rampa/random)
-- **Modbus TCP real** (subset): FC01/02/03/04/05/06/15/16
-- Mapa Modbus <-> señales del visor
-- Configuración por YAML (`config/demo.yaml`)
+- Runs locally (no cloud, no telemetry)
+- Web UI at `http://127.0.0.1:8080` to:
+  - view live signal values, quality, origin, and timestamp
+  - manually **Force / Set once / Release** any signal
+  - inspect an event log (writes, commands, connections)
+- In-memory simulation profiles: `constant`, `sine`, `ramp`, `random`
+- YAML-based configuration (`config/demo.yaml`)
 
-**IEC-104 (subset mínimo):** servidor TCP con STARTDT/TESTFR, interrogación general (C_IC_NA_1), envío periódico/espontáneo de M_SP_NA_1/M_DP_NA_1/M_ME_NC_1 y comandos básicos (C_SC_NA_1/C_DC_NA_1/C_SE_NC_1) + clock sync. No es implementación completa de norma.
+### Supported protocols
 
-## Demo rápida
+| Protocol | Status | Notes |
+|---|---|---|
+| Modbus TCP | ✅ Working (subset) | FC01/02/03/04/05/06/15/16. Holding/input registers, coils, discrete inputs. Float32 (2 registers) supported. |
+| IEC 60870-5-104 | ⚠️ Minimal subset | TCP server with STARTDT/STOPDT/TESTFR, general interrogation (C_IC_NA_1), periodic monitored data (M_SP_NA_1, M_DP_NA_1, M_ME_NC_1), basic commands (C_SC_NA_1, C_DC_NA_1, C_SE_NC_1) and clock sync (C_CS_NA_1). **Not a full/certified implementation.** |
 
-Requisitos: .NET 10 SDK (preview/estable según tu entorno).
+## Demo video
+
+<!-- Add your demo GIF/video here (record after this refactor). Example: -->
+<!-- ![ProtocolLab demo](docs/demo.gif) -->
+_Demo video/GIF: coming soon (place `docs/demo.gif` or `docs/demo.mp4` and uncomment the line above)._
+
+## Quick start
+
+Requirements: .NET 10 SDK.
 
 ```bash
 cd protolab
-DOTNET_ROOT=/usr/local/share/dotnet PATH=$DOTNET_ROOT:$PATH \
-  dotnet run --project src/ProtocolLab.Api -- --config config/demo.yaml
+dotnet run --project src/ProtocolLab.Api -- --config config/demo.yaml
 ```
 
-Abrir: http://127.0.0.1:8080
+Then open:
 
-Modbus TCP: `127.0.0.1:15020` (puerto 15020 por defecto para no requerir permisos de administrador; 502 se puede configurar).
+- Web UI: http://127.0.0.1:8080
+- Modbus TCP: `127.0.0.1:15020` (port 15020 by default to avoid admin privileges; 502 is configurable)
+- IEC-104: `127.0.0.1:2404` (common address 1)
 
-## Smoke test Modbus (sin dependencias)
+### Modbus smoke test (no dependencies)
 
-En otra terminal:
+In another terminal:
 
 ```bash
-cd protolab
 python3 tools/modbus_smoke.py
 ```
 
-El script lee registros, escribe un valor por Modbus y muestra el resultado. Luego puedes forzar un valor desde la web y volver a leerlo por Modbus.
+The script reads registers/coils, writes values, and you can watch the changes live in the web UI.
 
-## Configuración
+## Configuration (YAML)
 
-Archivo: `config/demo.yaml`
+See `config/demo.yaml`. Example:
 
 ```yaml
 server:
@@ -54,19 +63,52 @@ server:
     enabled: true
     host: "127.0.0.1"
     port: 15020
+  iec104:
+    enabled: true
+    host: "127.0.0.1"
+    port: 2404
+    commonAddress: 1
+    periodicSeconds: 5
+
+instances:
+  - name: demo-modbus
+    protocol: modbus-tcp
+    signals:
+      - id: modbus.demo.hr40001
+        name: PLANT.P_ACTIVE_KW
+        address: "HR40001"
+        dataType: float32
+        value: 1200
+        simulation: { kind: sine, min: 800, max: 1600, periodSeconds: 120 }
+        modbus: { area: holding_register, address: 0, dataType: float32 }
 ```
 
-Se puede indicar por:
+## Architecture (refactored for maintainability)
 
-- `--config config/demo.yaml`
-- `PROTOCOLLAB_CONFIG=config/demo.yaml`
-- o `config/demo.yaml` en el directorio actual (auto-detectado)
+The code is organized by responsibility and protocol, using interfaces and a facade:
 
-Overrides por entorno:
+```text
+src/ProtocolLab.Api/
+  Program.cs                          # composition root / DI / minimal API endpoints
+  Core/
+    Configuration/AppConfig.cs        # YAML config + defaults
+    Models/SignalModels.cs            # signal/event/domain models
+    Signals/ISignalStore.cs           # signal store contract
+    Signals/SignalStore.cs            # in-memory store (single source of truth)
+    Simulation/ISimulationEngine.cs   # simulation contract
+    Simulation/SimulationEngine.cs    # simulation tick engine
+    Simulation/SimulationWorker.cs    # background worker
+    Facade/IProtocolLabFacade.cs      # facade contract for the API/UI
+    Facade/ProtocolLabFacade.cs       # orchestrates store/config for endpoints
+  Protocols/
+    Modbus/IModbusTcpServer.cs
+    Modbus/ModbusTcpServer.cs         # Modbus TCP protocol server
+    Iec104/IIec104Server.cs
+    Iec104/Iec104Server.cs            # IEC-104 protocol server
+  wwwroot/index.html                  # local web UI
+```
 
-- `PROTOCOLLAB_URL`
-- `PROTOCOLLAB_MODBUS_HOST`
-- `PROTOCOLLAB_MODBUS_PORT`
+Key idea: **`SignalStore` is the single source of truth**. Protocol servers read/write signals through it, the simulation engine updates it, and the web UI observes/controls it through the facade.
 
 ## API
 
@@ -74,38 +116,21 @@ Overrides por entorno:
 - `GET /api/config`
 - `GET /api/signals`
 - `GET /api/events`
-- `POST /api/signals/{id}/force` body: `{ "value": 123.4, "quality": "GOOD" }`
-- `POST /api/signals/{id}/set` body: `{ "value": 123.4, "quality": "GOOD" }`
+- `POST /api/signals/{id}/force` body: `{ "value": 123.4 }`
+- `POST /api/signals/{id}/set` body: `{ "value": 123.4 }`
 - `POST /api/signals/{id}/release`
 
-## Mapa Modbus demo
+## Roadmap
 
-| Señal | Dirección | Tipo | Modbus |
-|---|---|---|---|
-| PLANT.P_ACTIVE_KW | HR40001 | float32 | holding register 0 (2 words) |
-| PLANT.P_REACTIVE_KVAR | HR40003 | float32 | holding register 2 (2 words) |
-| PLANT.VOLTAGE_V | HR40005 | uint16 | holding register 4 |
-| BREAKER.MAIN.CLOSE_CMD | C00001 | bool | coil 0 |
-| BREAKER.MAIN.CLOSED | DI00001 | bool | discrete input 0 |
+- [x] Local web UI (signal viewer + force/set/release + events)
+- [x] In-memory simulation engine
+- [x] Real Modbus TCP (basic subset)
+- [x] Minimal IEC-104 server (interoperability subset)
+- [ ] Validate IEC-104 with real clients (QTester104/lib60870/OpenMUC) and harden (S-frame/w/k/t timers, SQ, timestamps, select/execute)
+- [ ] Record demo GIF/video for README
+- [ ] CI build + release packaging
+- [ ] Extended protocol coverage / Pro features
 
-## Roadmap inmediato
+## Disclaimer
 
-1. [x] Visor web + forzado/liberación
-2. [x] Modbus TCP real (subset)
-3. [x] Config YAML
-4. [ ] Semántica configurable de escritura (sticky/simulation/last-write-wins)
-5. [ ] Docker/paquete demo pulido
-6. [ ] IEC-104 server básico (subconjunto)
-7. [ ] Escenarios YAML / replay CSV
-8. [ ] Binarios release
-
-## Seguridad
-
-- Por defecto escucha en `127.0.0.1`.
-- No exponer a Internet.
-- Sin autenticación en MVP: usar solo en entorno local de confianza.
-- Herramienta de pruebas; no certificada para producción.
-
-## Licencia
-
-Pendiente de publicación del repositorio. Propuesta: MIT para el núcleo, licencia comercial para el pack Pro/escenarios avanzados.
+For local testing and integration development only. IEC-104 support is a minimal subset and not certified. Use at your own risk in lab environments.
