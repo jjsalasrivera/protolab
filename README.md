@@ -6,7 +6,7 @@ Laboratorio local para simular protocolos industriales (Modbus TCP ahora, IEC-10
 
 ## Qué hay ahora (Slice 2/3)
 
-- API local ASP.NET Core (.NET 8)
+- API local ASP.NET Core (.NET 10)
 - UI web local en `http://127.0.0.1:8080`
 - Visor de señales con actualización cada 1 s
 - Acciones manuales: **Forzar / Set una vez / Liberar**
@@ -20,7 +20,7 @@ Laboratorio local para simular protocolos industriales (Modbus TCP ahora, IEC-10
 
 ## Demo rápida
 
-Requisitos: .NET 8 SDK.
+Requisitos: .NET 10 SDK (preview/estable según tu entorno).
 
 ```bash
 cd protolab
