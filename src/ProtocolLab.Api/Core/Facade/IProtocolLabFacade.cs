@@ -13,7 +13,7 @@ public interface IProtocolLabFacade
     SignalPoint? SetSignalOnce(string id, double value, string? quality);
     SignalPoint? ReleaseSignal(string id);
 
-    (bool Ok, string? Error, SignalPoint? Signal) AddSignal(AddSignalRequest request);
+    (bool Ok, string? Error, SignalPoint? Signal, bool Created) UpsertSignal(AddSignalRequest request);
     (bool Ok, string? Error) RemoveSignal(string id);
     (bool Ok, string? Error, object? Result) ImportYaml(string yaml);
     string ExportYaml();

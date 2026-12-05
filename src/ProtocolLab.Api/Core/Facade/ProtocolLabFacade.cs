@@ -36,7 +36,7 @@ public sealed class ProtocolLabFacade(AppConfig config, ISignalStore store, stri
     public SignalPoint? ReleaseSignal(string id)
         => store.TryRelease(id) ? store.Get(id) : null;
 
-    public (bool Ok, string? Error, SignalPoint? Signal) AddSignal(AddSignalRequest request)
+    public (bool Ok, string? Error, SignalPoint? Signal, bool Created) UpsertSignal(AddSignalRequest request)
     {
         var cfg = new SignalConfig
         {
@@ -50,8 +50,8 @@ public sealed class ProtocolLabFacade(AppConfig config, ISignalStore store, stri
             Modbus = request.Modbus
         };
         if (string.IsNullOrWhiteSpace(cfg.Name)) cfg.Name = cfg.Id;
-        if (string.IsNullOrWhiteSpace(cfg.Address)) return (false, "address is required", null);
-        return store.AddSignal(cfg, request.Protocol?.Trim() ?? "", request.Instance?.Trim() ?? "");
+        if (string.IsNullOrWhiteSpace(cfg.Address)) return (false, "address is required", null, false);
+        return store.UpsertSignal(cfg, request.Protocol?.Trim() ?? "", request.Instance?.Trim() ?? "");
     }
 
     public (bool Ok, string? Error) RemoveSignal(string id)

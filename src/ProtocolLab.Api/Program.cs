@@ -106,8 +106,8 @@ app.MapPost("/api/signals/{id}/release", (string id, IProtocolLabFacade facade) 
 
 app.MapPost("/api/signals", (AddSignalRequest req, IProtocolLabFacade facade) =>
 {
-    var (ok, error, signal) = facade.AddSignal(req);
-    return ok ? Results.Ok(signal) : Results.BadRequest(new { error });
+    var (ok, error, signal, created) = facade.UpsertSignal(req);
+    return ok ? Results.Ok(new { ok = true, created, signal }) : Results.BadRequest(new { error });
 });
 
 app.MapDelete("/api/signals/{id}", (string id, IProtocolLabFacade facade) =>

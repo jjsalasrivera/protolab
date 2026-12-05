@@ -66,11 +66,11 @@
         </div>
 
         <div class="card">
-          <h3 class="section-title">Add signal <span class="muted small">(runtime + exportable to YAML)</span></h3>
+          <h3 class="section-title">Signal editor <span class="muted small">(click a row to edit; same ID = update, new ID = create)</span></h3>
           <div class="form-grid">
             <div class="field"><label>Protocol</label><select id="f_protocol" onchange="toggleModbusFields()"><option value="modbus-tcp">modbus-tcp</option><option value="iec104">iec104</option></select></div>
             <div class="field"><label>Instance</label><input id="f_instance" value="manual-modbus" /></div>
-            <div class="field"><label>Signal ID</label><input id="f_id" placeholder="modbus.manual.hr40010" /></div>
+            <div class="field"><label>Signal ID (unique key)</label><input id="f_id" placeholder="modbus.manual.hr40010" /></div>
             <div class="field"><label>Name</label><input id="f_name" placeholder="DEVICE.TAG" /></div>
             <div class="field"><label>Address</label><input id="f_address" placeholder="HR40010 / IOA20001" /></div>
             <div class="field"><label>Data type</label><input id="f_datatype" value="uint16" /></div>
@@ -84,11 +84,12 @@
             <div class="field modbus-only"><label>Modbus address (0-based)</label><input id="f_maddr" type="number" step="1" value="0" /></div>
             <div class="field modbus-only"><label>Modbus data type</label><select id="f_mtype"><option>uint16</option><option>int16</option><option>float32</option><option>bool</option></select></div>
           </div>
-          <div class="row" style="margin-top:10px;">
-            <button onclick="addSignal()">Add signal</button>
-            <span class="muted small">For Modbus, mapping is required. IEC-104 uses IOA in Address (e.g. <code>IOA10023</code>).</span>
+          <div class="row" style="margin-top:10px; flex-wrap:wrap;">
+            <button id="saveSignalBtn" onclick="saveSignal()">Save signal (create/update)</button>
+            <button class="secondary" onclick="clearForm()">New / Clear</button>
+            <span id="editMode" class="muted small">Mode: new signal</span>
           </div>
-          <div id="addMsg" class="muted small" style="margin-top:8px;"></div>
+          <div id="addMsg" class="muted small" style="margin-top:8px;">For Modbus, mapping is required. IEC-104 uses IOA in Address (e.g. <code>IOA10023</code>). Clicking a row loads it here.</div>
         </div>
       </div>
 
@@ -167,12 +168,17 @@ function updateRow(tr, s){
   }
 }
 
+const signalById = new Map();
+let selectedSignalId = null;
+
 async function loadSignals(){
   const data = await j('/api/signals');
   const tbody = document.getElementById('signals');
   const seen = new Set();
+  signalById.clear();
   for (const s of data) {
     seen.add(s.id);
+    signalById.set(s.id, s);
     let tr = tbody.querySelector(`tr[data-signal-id="${CSS.escape(s.id)}"]`);
     if (!tr) {
       tr = document.createElement('tr');
@@ -185,6 +191,8 @@ async function loadSignals(){
     } else {
       updateRow(tr, s);
     }
+    tr.style.outline = (selectedSignalId === s.id) ? '1px solid #60a5fa' : '';
+    tr.style.cursor = 'pointer';
   }
   for (const tr of [...tbody.querySelectorAll('tr[data-signal-id]')]) {
     if (!seen.has(tr.dataset.signalId)) tr.remove();
@@ -195,10 +203,17 @@ async function loadSignals(){
 
 document.getElementById('signals').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
-  if (!btn) return;
-  const tr = btn.closest('tr[data-signal-id]');
+  const tr = e.target.closest('tr[data-signal-id]');
   if (!tr) return;
   const id = tr.dataset.signalId;
+
+  // Row click (not on action controls) loads signal into editor.
+  if (!btn && !e.target.closest('input,select,textarea,a')) {
+    loadSignalIntoForm(id);
+    return;
+  }
+
+  if (!btn) return;
   const inp = tr.querySelector('.sig-input');
   const value = Number(inp.value);
   try {
@@ -211,6 +226,7 @@ document.getElementById('signals').addEventListener('click', async (e) => {
     } else if (btn.dataset.act === 'delete') {
       if (!confirm(`Delete signal ${id}?`)) return;
       await j(`/api/signals/${encodeURIComponent(id)}`, {method:'DELETE'});
+      if (selectedSignalId === id) clearForm();
     }
     inp.dataset.dirty = '0';
     await loadAll();
@@ -240,11 +256,62 @@ function toggleModbusFields(){
   const inst = document.getElementById('f_instance');
   if (isModbus && inst.value === 'manual-iec104') inst.value = 'manual-modbus';
   if (!isModbus && inst.value === 'manual-modbus') inst.value = 'manual-iec104';
-  if (!isModbus) document.getElementById('f_datatype').value = 'M_ME_NC_1';
+  if (!isModbus && !document.getElementById('f_datatype').value.startsWith('M_')) document.getElementById('f_datatype').value = 'M_ME_NC_1';
   if (isModbus && document.getElementById('f_datatype').value.startsWith('M_')) document.getElementById('f_datatype').value = 'uint16';
 }
 
-async function addSignal(){
+function clearForm(){
+  selectedSignalId = null;
+  document.getElementById('f_protocol').value = 'modbus-tcp';
+  document.getElementById('f_instance').value = 'manual-modbus';
+  document.getElementById('f_id').value = '';
+  document.getElementById('f_name').value = '';
+  document.getElementById('f_address').value = '';
+  document.getElementById('f_datatype').value = 'uint16';
+  document.getElementById('f_value').value = 0;
+  document.getElementById('f_quality').value = 'GOOD';
+  document.getElementById('f_simkind').value = 'constant';
+  document.getElementById('f_simmin').value = 0;
+  document.getElementById('f_simmax').value = 100;
+  document.getElementById('f_period').value = 60;
+  document.getElementById('f_marea').value = 'holding_register';
+  document.getElementById('f_maddr').value = 0;
+  document.getElementById('f_mtype').value = 'uint16';
+  document.getElementById('editMode').textContent = 'Mode: new signal';
+  document.getElementById('saveSignalBtn').textContent = 'Save signal (create/update)';
+  toggleModbusFields();
+  loadAll(); // refresh row highlight
+}
+
+function loadSignalIntoForm(id){
+  const s = signalById.get(id);
+  if (!s) return;
+  selectedSignalId = id;
+  document.getElementById('f_protocol').value = s.protocol || 'modbus-tcp';
+  toggleModbusFields();
+  document.getElementById('f_instance').value = s.instance || '';
+  document.getElementById('f_id').value = s.id || '';
+  document.getElementById('f_name').value = s.name || '';
+  document.getElementById('f_address').value = s.address || '';
+  document.getElementById('f_datatype').value = s.dataType || '';
+  document.getElementById('f_value').value = s.value ?? 0;
+  document.getElementById('f_quality').value = s.quality || 'GOOD';
+  document.getElementById('f_simkind').value = s.profile?.kind || 'constant';
+  document.getElementById('f_simmin').value = s.profile?.min ?? 0;
+  document.getElementById('f_simmax').value = s.profile?.max ?? 100;
+  document.getElementById('f_period').value = s.profile?.periodSeconds ?? 60;
+  if (s.modbus) {
+    document.getElementById('f_marea').value = s.modbus.area || 'holding_register';
+    document.getElementById('f_maddr').value = s.modbus.address ?? 0;
+    document.getElementById('f_mtype').value = s.modbus.dataType || 'uint16';
+  }
+  document.getElementById('editMode').textContent = `Mode: editing ${s.id} (same ID updates, new ID creates)`;
+  document.getElementById('saveSignalBtn').textContent = 'Save signal (create/update)';
+  document.getElementById('addMsg').innerHTML = `<span class="muted">Loaded signal <code>${esc(s.id)}</code> into the form.</span>`;
+  document.querySelectorAll('#signals tr[data-signal-id]').forEach(tr => tr.style.outline = (tr.dataset.signalId === id) ? '1px solid #60a5fa' : '');
+}
+
+async function saveSignal(){
   const msg = document.getElementById('addMsg');
   msg.textContent = '';
   const protocol = document.getElementById('f_protocol').value;
@@ -273,10 +340,11 @@ async function addSignal(){
     };
   }
   try {
-    await j('/api/signals', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-    msg.innerHTML = `<span class="ok">Signal added.</span> You can now Export/Save YAML.`;
-    document.getElementById('f_id').value = '';
-    document.getElementById('f_name').value = '';
+    const res = await j('/api/signals', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const created = res.created;
+    const sig = res.signal || res;
+    selectedSignalId = sig.id;
+    msg.innerHTML = `<span class="ok">${created ? 'Signal created.' : 'Signal updated.'}</span> <code>${esc(sig.id)}</code> You can now Export/Save YAML.`;
     await loadAll();
   } catch (e) {
     msg.innerHTML = `<span class="err">Error:</span> ${esc(e.message)}`;

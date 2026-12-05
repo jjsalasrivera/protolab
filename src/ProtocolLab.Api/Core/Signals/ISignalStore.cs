@@ -19,7 +19,7 @@ public interface ISignalStore
     void Log(string source, string action, string signalId, string? details = null);
     void ApplySimulationTick(DateTimeOffset now);
 
-    (bool Ok, string? Error, SignalPoint? Signal) AddSignal(SignalConfig config, string protocol, string instanceName);
+    (bool Ok, string? Error, SignalPoint? Signal, bool Created) UpsertSignal(SignalConfig config, string protocol, string instanceName);
     bool RemoveSignal(string id);
     void ReplaceAll(AppConfig config);
     AppConfig ExportConfig(ServerConfig server);

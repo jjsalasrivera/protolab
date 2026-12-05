@@ -182,26 +182,27 @@ public sealed class SignalStore : ISignalStore
         };
     }
 
-    public (bool Ok, string? Error, SignalPoint? Signal) AddSignal(SignalConfig config, string protocol, string instanceName)
+    public (bool Ok, string? Error, SignalPoint? Signal, bool Created) UpsertSignal(SignalConfig config, string protocol, string instanceName)
     {
-        if (string.IsNullOrWhiteSpace(config.Id)) return (false, "id is required", null);
-        if (string.IsNullOrWhiteSpace(protocol)) return (false, "protocol is required", null);
-        if (string.IsNullOrWhiteSpace(instanceName)) return (false, "instance is required", null);
-        if (_signals.ContainsKey(config.Id)) return (false, "signal id already exists", null);
+        if (string.IsNullOrWhiteSpace(config.Id)) return (false, "id is required", null, false);
+        if (string.IsNullOrWhiteSpace(protocol)) return (false, "protocol is required", null, false);
+        if (string.IsNullOrWhiteSpace(instanceName)) return (false, "instance is required", null, false);
 
         if (string.Equals(protocol, "modbus-tcp", StringComparison.OrdinalIgnoreCase))
         {
-            if (config.Modbus is null) return (false, "modbus mapping is required for modbus-tcp signals", null);
-            if (string.IsNullOrWhiteSpace(config.Modbus.Area)) return (false, "modbus.area is required", null);
+            if (config.Modbus is null) return (false, "modbus mapping is required for modbus-tcp signals", null, false);
+            if (string.IsNullOrWhiteSpace(config.Modbus.Area)) return (false, "modbus.area is required", null, false);
         }
 
         var point = CreatePoint(config, protocol, instanceName);
+        bool created;
         lock (_lock)
         {
-            if (!_signals.TryAdd(point.Id, point)) return (false, "signal id already exists", null);
+            created = !_signals.ContainsKey(point.Id);
+            _signals[point.Id] = point;
         }
-        Log("web", "SIGNAL_ADDED", point.Id, $"{protocol} {point.Address}");
-        return (true, null, point);
+        Log("web", created ? "SIGNAL_ADDED" : "SIGNAL_UPDATED", point.Id, $"{protocol} {point.Address}");
+        return (true, null, point, created);
     }
 
     public bool RemoveSignal(string id)
