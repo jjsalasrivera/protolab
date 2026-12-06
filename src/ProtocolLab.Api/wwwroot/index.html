@@ -68,7 +68,13 @@
         <div class="card">
           <h3 class="section-title">Signal editor <span class="muted small">(click a row to edit; same ID = update, new ID = create)</span></h3>
           <div class="form-grid">
-            <div class="field"><label>Protocol</label><select id="f_protocol" onchange="toggleModbusFields()"><option value="modbus-tcp">modbus-tcp</option><option value="iec104">iec104</option></select></div>
+            <div class="field"><label>Protocol</label><select id="f_protocol" onchange="toggleProtocolFields()">
+              <option value="modbus-tcp">modbus-tcp</option>
+              <option value="iec104">iec104</option>
+              <option value="dnp3">dnp3</option>
+              <option value="opcua">opcua</option>
+              <option value="mqtt">mqtt</option>
+            </select></div>
             <div class="field"><label>Instance</label><input id="f_instance" value="manual-modbus" /></div>
             <div class="field"><label>Signal ID (unique key)</label><input id="f_id" placeholder="modbus.manual.hr40010" /></div>
             <div class="field"><label>Name</label><input id="f_name" placeholder="DEVICE.TAG" /></div>
@@ -83,13 +89,19 @@
             <div class="field modbus-only"><label>Modbus area</label><select id="f_marea"><option value="holding_register">holding_register</option><option value="input_register">input_register</option><option value="coil">coil</option><option value="discrete_input">discrete_input</option></select></div>
             <div class="field modbus-only"><label>Modbus address (0-based)</label><input id="f_maddr" type="number" step="1" value="0" /></div>
             <div class="field modbus-only"><label>Modbus data type</label><select id="f_mtype"><option>uint16</option><option>int16</option><option>float32</option><option>bool</option></select></div>
+            <div class="field dnp3-only"><label>DNP3 group</label><select id="f_dgroup"><option value="binary_input">binary_input</option><option value="binary_output">binary_output</option><option value="analog_input">analog_input</option><option value="analog_output">analog_output</option><option value="counter">counter</option></select></div>
+            <div class="field dnp3-only"><label>DNP3 index</label><input id="f_dindex" type="number" step="1" value="0" /></div>
+            <div class="field opcua-only"><label>OPC UA NodeId</label><input id="f_onode" placeholder="ns=2;s=Plant.Power" /></div>
+            <div class="field opcua-only"><label>OPC UA data type</label><select id="f_otype"><option>Double</option><option>Boolean</option><option>Int32</option><option>Float</option><option>String</option></select></div>
+            <div class="field mqtt-only"><label>MQTT topic (publish)</label><input id="f_mtopic" placeholder="protolab/plant/power" /></div>
+            <div class="field mqtt-only"><label>MQTT command topic</label><input id="f_mcmd" placeholder="protolab/plant/power/set" /></div>
           </div>
           <div class="row" style="margin-top:10px; flex-wrap:wrap;">
             <button id="saveSignalBtn" onclick="saveSignal()">Save signal (create/update)</button>
             <button class="secondary" onclick="clearForm()">New / Clear</button>
             <span id="editMode" class="muted small">Mode: new signal</span>
           </div>
-          <div id="addMsg" class="muted small" style="margin-top:8px;">For Modbus, mapping is required. IEC-104 uses IOA in Address (e.g. <code>IOA10023</code>). Clicking a row loads it here.</div>
+          <div id="addMsg" class="muted small" style="margin-top:8px;">Modbus needs mapping. IEC-104 uses IOA in Address (e.g. <code>IOA10023</code>). DNP3 needs group/index. OPC UA needs NodeId. MQTT uses topic (optional command topic). Click a row to edit.</div>
         </div>
       </div>
 
@@ -245,19 +257,34 @@ async function loadEvents(){
 async function loadMeta(){
   try {
     const h = await j('/api/health');
-    document.getElementById('meta').textContent = `Modbus ${h.modbus.host}:${h.modbus.port} · IEC-104 ${h.iec104.host}:${h.iec104.port} (CA ${h.iec104.commonAddress}) · config: ${h.config}`;
+    const parts = [`Modbus ${h.modbus.host}:${h.modbus.port}`, `IEC-104 ${h.iec104.host}:${h.iec104.port} (CA ${h.iec104.commonAddress})`];
+    if (h.dnp3?.enabled) parts.push(`DNP3 ${h.dnp3.host}:${h.dnp3.port}`);
+    if (h.opcua?.enabled) parts.push(`OPC UA ${h.opcua.endpointUrl}`);
+    if (h.mqtt?.enabled) parts.push(`MQTT ${h.mqtt.host}:${h.mqtt.port}`);
+    parts.push(`config: ${h.config}`);
+    document.getElementById('meta').textContent = parts.join(' · ');
   } catch {}
 }
 
-function toggleModbusFields(){
+function toggleProtocolFields(){
   const p = document.getElementById('f_protocol').value;
   const isModbus = p === 'modbus-tcp';
+  const isDnp3 = p === 'dnp3';
+  const isOpc = p === 'opcua';
+  const isMqtt = p === 'mqtt';
   document.querySelectorAll('.modbus-only').forEach(el => el.style.display = isModbus ? '' : 'none');
+  document.querySelectorAll('.dnp3-only').forEach(el => el.style.display = isDnp3 ? '' : 'none');
+  document.querySelectorAll('.opcua-only').forEach(el => el.style.display = isOpc ? '' : 'none');
+  document.querySelectorAll('.mqtt-only').forEach(el => el.style.display = isMqtt ? '' : 'none');
   const inst = document.getElementById('f_instance');
-  if (isModbus && inst.value === 'manual-iec104') inst.value = 'manual-modbus';
-  if (!isModbus && inst.value === 'manual-modbus') inst.value = 'manual-iec104';
-  if (!isModbus && !document.getElementById('f_datatype').value.startsWith('M_')) document.getElementById('f_datatype').value = 'M_ME_NC_1';
-  if (isModbus && document.getElementById('f_datatype').value.startsWith('M_')) document.getElementById('f_datatype').value = 'uint16';
+  const map = {'modbus-tcp':'manual-modbus','iec104':'manual-iec104','dnp3':'manual-dnp3','opcua':'manual-opcua','mqtt':'manual-mqtt'};
+  if (map[p]) inst.value = map[p];
+  const dt = document.getElementById('f_datatype');
+  if (p === 'iec104' && !dt.value.startsWith('M_')) dt.value = 'M_ME_NC_1';
+  if (p === 'modbus-tcp' && dt.value.startsWith('M_')) dt.value = 'uint16';
+  if (p === 'opcua' && ['uint16','M_ME_NC_1'].includes(dt.value)) dt.value = 'Double';
+  if (p === 'dnp3' && dt.value.startsWith('M_')) dt.value = 'float64';
+  if (p === 'mqtt' && dt.value.startsWith('M_')) dt.value = 'float64';
 }
 
 function clearForm(){
@@ -279,7 +306,10 @@ function clearForm(){
   document.getElementById('f_mtype').value = 'uint16';
   document.getElementById('editMode').textContent = 'Mode: new signal';
   document.getElementById('saveSignalBtn').textContent = 'Save signal (create/update)';
-  toggleModbusFields();
+  document.getElementById('f_dgroup').value = 'binary_input'; document.getElementById('f_dindex').value = 0;
+  document.getElementById('f_onode').value = ''; document.getElementById('f_otype').value = 'Double';
+  document.getElementById('f_mtopic').value = ''; document.getElementById('f_mcmd').value = '';
+  toggleProtocolFields();
   loadAll(); // refresh row highlight
 }
 
@@ -288,7 +318,7 @@ function loadSignalIntoForm(id){
   if (!s) return;
   selectedSignalId = id;
   document.getElementById('f_protocol').value = s.protocol || 'modbus-tcp';
-  toggleModbusFields();
+  toggleProtocolFields();
   document.getElementById('f_instance').value = s.instance || '';
   document.getElementById('f_id').value = s.id || '';
   document.getElementById('f_name').value = s.name || '';
@@ -305,6 +335,9 @@ function loadSignalIntoForm(id){
     document.getElementById('f_maddr').value = s.modbus.address ?? 0;
     document.getElementById('f_mtype').value = s.modbus.dataType || 'uint16';
   }
+  if (s.dnp3) { document.getElementById('f_dgroup').value = s.dnp3.group || 'analog_input'; document.getElementById('f_dindex').value = s.dnp3.index ?? 0; }
+  if (s.opcUa) { document.getElementById('f_onode').value = s.opcUa.nodeId || ''; document.getElementById('f_otype').value = s.opcUa.dataType || 'Double'; }
+  if (s.mqtt) { document.getElementById('f_mtopic').value = s.mqtt.topic || ''; document.getElementById('f_mcmd').value = s.mqtt.commandTopic || ''; }
   document.getElementById('editMode').textContent = `Mode: editing ${s.id} (same ID updates, new ID creates)`;
   document.getElementById('saveSignalBtn').textContent = 'Save signal (create/update)';
   document.getElementById('addMsg').innerHTML = `<span class="muted">Loaded signal <code>${esc(s.id)}</code> into the form.</span>`;
@@ -333,11 +366,15 @@ async function saveSignal(){
     }
   };
   if (protocol === 'modbus-tcp') {
-    body.modbus = {
-      area: document.getElementById('f_marea').value,
-      address: Number(document.getElementById('f_maddr').value),
-      dataType: document.getElementById('f_mtype').value
-    };
+    body.modbus = { area: document.getElementById('f_marea').value, address: Number(document.getElementById('f_maddr').value), dataType: document.getElementById('f_mtype').value };
+  } else if (protocol === 'dnp3') {
+    body.dnp3 = { group: document.getElementById('f_dgroup').value, index: Number(document.getElementById('f_dindex').value), dataType: document.getElementById('f_datatype').value || 'float64' };
+  } else if (protocol === 'opcua') {
+    body.opcUa = { nodeId: document.getElementById('f_onode').value.trim(), dataType: document.getElementById('f_otype').value, writable: true };
+  } else if (protocol === 'mqtt') {
+    const mt = document.getElementById('f_mtopic').value.trim();
+    const mc = document.getElementById('f_mcmd').value.trim();
+    body.mqtt = { topic: mt, commandTopic: mc || null, dataType: document.getElementById('f_datatype').value || 'float64' };
   }
   try {
     const res = await j('/api/signals', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
@@ -395,7 +432,7 @@ async function loadAll(){
   catch(e){ document.getElementById('status').innerHTML = `<span class="err">Error:</span> ${esc(e.message)}`; }
 }
 
-toggleModbusFields();
+toggleProtocolFields();
 loadAll();
 setInterval(loadAll, 1500);
 </script>

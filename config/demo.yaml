@@ -10,6 +10,24 @@ server:
     port: 2404
     commonAddress: 1
     periodicSeconds: 5
+  dnp3:
+    enabled: false
+    host: 127.0.0.1
+    port: 20000
+    masterAddress: 1
+    outstationAddress: 1024
+  opcUa:
+    enabled: false
+    endpointUrl: opc.tcp://127.0.0.1:4840/protolab
+    applicationName: ProtocolLab OPC UA
+    allowAnonymous: true
+  mqtt:
+    enabled: false
+    host: 127.0.0.1
+    port: 1883
+    topicPrefix: protolab
+    publishChanges: true
+    acceptCommands: true
 instances:
 - name: demo-modbus
   protocol: modbus-tcp

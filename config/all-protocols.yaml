@@ -1,0 +1,87 @@
+server:
+  webUrl: http://127.0.0.1:8080
+  modbus:
+    enabled: true
+    host: 127.0.0.1
+    port: 15020
+  iec104:
+    enabled: true
+    host: 127.0.0.1
+    port: 2404
+    commonAddress: 1
+    periodicSeconds: 5
+  dnp3:
+    enabled: true
+    host: 127.0.0.1
+    port: 20000
+    masterAddress: 1
+    outstationAddress: 1024
+  opcUa:
+    enabled: true
+    endpointUrl: opc.tcp://127.0.0.1:4840/protolab
+    applicationName: ProtocolLab OPC UA
+    allowAnonymous: true
+  mqtt:
+    enabled: true
+    host: 127.0.0.1
+    port: 1883
+    topicPrefix: protolab
+    publishChanges: true
+    acceptCommands: true
+instances:
+- name: demo-modbus
+  protocol: modbus-tcp
+  signals:
+  - id: modbus.demo.hr40001
+    name: PLANT.P_ACTIVE_KW
+    address: HR40001
+    dataType: float32
+    value: 1200
+    simulation: { kind: sine, min: 800, max: 1600, periodSeconds: 120 }
+    modbus: { area: holding_register, address: 0, dataType: float32 }
+- name: demo-iec104
+  protocol: iec104
+  signals:
+  - id: iec104.demo.ioa10023
+    name: INV01.P_ACTIVE
+    address: IOA10023
+    dataType: M_ME_NC_1
+    value: 1234.5
+    simulation: { kind: sine, min: 900, max: 1500, periodSeconds: 90 }
+- name: demo-dnp3
+  protocol: dnp3
+  signals:
+  - id: dnp3.demo.ai0
+    name: DNP3.AI.POWER
+    address: AI0
+    dataType: float64
+    value: 100
+    simulation: { kind: ramp, min: 0, max: 1000, periodSeconds: 60, step: 10 }
+    dnp3: { group: analog_input, index: 0, dataType: float64 }
+  - id: dnp3.demo.bi0
+    name: DNP3.BI.BREAKER
+    address: BI0
+    dataType: bool
+    value: 1
+    simulation: { kind: constant, min: 1, max: 1 }
+    dnp3: { group: binary_input, index: 0, dataType: bool }
+- name: demo-opcua
+  protocol: opcua
+  signals:
+  - id: opcua.demo.power
+    name: OPCUA.PLANT.POWER
+    address: ns=2;s=Plant.Power
+    dataType: Double
+    value: 500
+    simulation: { kind: sine, min: 100, max: 900, periodSeconds: 60 }
+    opcUa: { nodeId: "ns=2;s=Plant.Power", dataType: Double, writable: true }
+- name: demo-mqtt
+  protocol: mqtt
+  signals:
+  - id: mqtt.demo.power
+    name: MQTT.PLANT.POWER
+    address: protolab/demo/power
+    dataType: float64
+    value: 250
+    simulation: { kind: random, min: 200, max: 300, periodSeconds: 10 }
+    mqtt: { topic: protolab/demo/power, commandTopic: protolab/demo/power/set, dataType: float64 }

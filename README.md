@@ -18,8 +18,11 @@ Local simulator for industrial protocols with a web UI to inspect and force sign
 
 | Protocol | Status | Notes |
 |---|---|---|
-| Modbus TCP | ✅ Working (subset) | FC01/02/03/04/05/06/15/16. Holding/input registers, coils, discrete inputs. Float32 (2 registers) supported. |
-| IEC 60870-5-104 | ⚠️ Minimal subset | TCP server with STARTDT/STOPDT/TESTFR, general interrogation (C_IC_NA_1), periodic monitored data (M_SP_NA_1, M_DP_NA_1, M_ME_NC_1), basic commands (C_SC_NA_1, C_DC_NA_1, C_SE_NC_1) and clock sync (C_CS_NA_1). **Not a full/certified implementation.** |
+| Modbus TCP | ✅ Working (high practical subset) | FC01/02/03/04/05/06/08/15/16/17/22/23. Coils, discrete inputs, holding/input registers. UInt16/Int16/Float32 (2 regs). Exception codes 01/02/03. |
+| IEC 60870-5-104 | ✅ Working (high local-sim subset) | STARTDT/STOPDT/TESTFR, S-frame ack, interrogation (general/group best-effort)/counter, read, clock sync, test/reset. Monitored: M_SP/DP/ST/BO/ME_NA/NB/NC/ND/IT/PS incl. CP24/CP56 variants. Commands: C_SC/DC/RC/SE_NA/NB/NC/BO with select/execute + actcon/actterm; negative COT for unknown IOA/type. Periodic + spontaneous. **Not certified / not full standard.** |
+| DNP3 (TCP) | ✅ Working (high practical subset) | Outstation over TCP: link/transport/app framing + CRC, Read (class 0/1/2/3 / range), CROB g12v1 (select/operate/direct op/direct op no-ack), analog outputs g41v1/v2/v4, binary/analog/counter points, enable/disable unsolicited ack, delay measure. **Not full DNP3 stack / not DNP3-certified.** |
+| OPC UA | ✅ Working (high practical subset) | Embedded UA server (OPC Foundation .NET Standard): browse/read/write/subscribe (value updates), typed variables (Bool/Int/UInt/Float/Double/String), writable nodes, anonymous/no-security endpoint, local auto-cert. **No Sign/Encrypt/auth hardening, no methods/history/alarms.** |
+| MQTT | ✅ Working (high local-sim subset) | Embedded MQTT broker + bridge: publish-on-change JSON (QoS1), command topics + `.../set` convention, optional username/password. Useful for local IoT/SCADA integration tests. **No TLS/retain/LWT/persistence/external-broker mode.** |
 
 ## Demo video
 
@@ -39,8 +42,13 @@ dotnet run --project src/ProtocolLab.Api -- --config config/demo.yaml
 Then open:
 
 - Web UI: http://127.0.0.1:8080
-- Modbus TCP: `127.0.0.1:15020` (port 15020 by default to avoid admin privileges; 502 is configurable)
-- IEC-104: `127.0.0.1:2404` (common address 1)
+- Modbus TCP: `127.0.0.1:15020`
+- IEC-104: `127.0.0.1:2404` (CA 1)
+- DNP3 TCP: `127.0.0.1:20000` (outstation 1024, master 1)
+- OPC UA: `opc.tcp://127.0.0.1:4840/protolab`
+- MQTT broker: `127.0.0.1:1883` (topic prefix `protolab`)
+
+> For connections from another machine on your LAN, use `config/all-protocols.yaml` (binds `0.0.0.0`) and allow incoming connections when macOS prompts. See "LAN / macOS firewall" below.
 
 ### Smoke tests (no external dependencies)
 
@@ -61,7 +69,7 @@ Uses `config/docker.yaml` (binds `0.0.0.0` inside the container) and exposes Mod
 
 ## Configuration (YAML)
 
-See `config/demo.yaml` (full demo), `config/modbus-only.yaml`, or `config/iec104-only.yaml`. Example:
+See `config/demo.yaml` (Modbus+IEC-104), `config/all-protocols.yaml` (all protocols), `config/modbus-only.yaml`, or `config/iec104-only.yaml`. Example:
 
 ```yaml
 server:
@@ -90,6 +98,23 @@ instances:
         modbus: { area: holding_register, address: 0, dataType: float32 }
 ```
 
+## LAN / macOS firewall (connecting from another computer)
+
+By default `config/demo.yaml` binds to `127.0.0.1` (local only). For external clients (other PC with Modbus/IEC-104/DNP3/OPC UA/MQTT clients):
+
+```bash
+dotnet run --project src/ProtocolLab.Api -- --config config/all-protocols.yaml
+```
+
+`config/all-protocols.yaml` binds to `0.0.0.0`. On macOS, the first time you listen on ports, macOS may show a prompt like **"Do you want the application to accept incoming network connections?"** — choose **Allow**. If clients cannot connect:
+
+- Check macOS **System Settings → Network → Firewall** (and “Options”): allow incoming connections for `dotnet` / the app, or temporarily disable firewall to test.
+- Confirm both machines are on the same network and use the Mac's LAN IP (e.g. `192.168.x.x`), not `127.0.0.1`.
+- Verify ports are listening: `lsof -nP -iTCP -sTCP:LISTEN | grep dotnet`.
+- Corporate/VPN networks may block ports (2404/20000/4840/1883/15020); test on the same subnet first.
+
+Security note: this is a local test simulator with no auth/TLS by default (MQTT auth optional). Do not expose it to untrusted networks.
+
 ## Architecture (refactored for maintainability)
 
 The code is organized by responsibility and protocol, using interfaces and a facade:
@@ -108,10 +133,11 @@ src/ProtocolLab.Api/
     Facade/IProtocolLabFacade.cs      # facade contract for the API/UI
     Facade/ProtocolLabFacade.cs       # orchestrates store/config for endpoints
   Protocols/
-    Modbus/IModbusTcpServer.cs
-    Modbus/ModbusTcpServer.cs         # Modbus TCP protocol server
-    Iec104/IIec104Server.cs
-    Iec104/Iec104Server.cs            # IEC-104 protocol server
+    Modbus/ModbusTcpServer.cs         # Modbus TCP server
+    Iec104/Iec104Server.cs            # IEC-104 server
+    Dnp3/Dnp3Server.cs                # DNP3 TCP outstation (minimal)
+    OpcUa/OpcUaServer.cs              # OPC UA server
+    Mqtt/MqttBridgeService.cs         # MQTT broker + signal bridge
   wwwroot/index.html                  # local web UI
 ```
 

@@ -69,6 +69,9 @@ public sealed class ServerConfig
     public string WebUrl { get; set; } = "http://127.0.0.1:8080";
     public ModbusServerConfig Modbus { get; set; } = new();
     public Iec104ServerConfig Iec104 { get; set; } = new();
+    public Dnp3ServerConfig Dnp3 { get; set; } = new();
+    public OpcUaServerConfig OpcUa { get; set; } = new();
+    public MqttServerConfig Mqtt { get; set; } = new();
 }
 
 public sealed class ModbusServerConfig
@@ -85,6 +88,43 @@ public sealed class Iec104ServerConfig
     public int Port { get; set; } = 2404;
     public int CommonAddress { get; set; } = 1;
     public int PeriodicSeconds { get; set; } = 5;
+    public int K { get; set; } = 12; // max outstanding I-frames
+    public int W { get; set; } = 8;  // ack after W I-frames
+    public int T0Seconds { get; set; } = 30;
+    public int T1Seconds { get; set; } = 15;
+    public int T2Seconds { get; set; } = 10;
+    public int T3Seconds { get; set; } = 20;
+}
+
+public sealed class Dnp3ServerConfig
+{
+    public bool Enabled { get; set; } = false;
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 20000;
+    public int MasterAddress { get; set; } = 1;
+    public int OutstationAddress { get; set; } = 1024;
+}
+
+public sealed class OpcUaServerConfig
+{
+    public bool Enabled { get; set; } = false;
+    public string EndpointUrl { get; set; } = "opc.tcp://127.0.0.1:4840/protolab";
+    public string ApplicationName { get; set; } = "ProtocolLab OPC UA";
+    public bool AllowAnonymous { get; set; } = true;
+    public string? Username { get; set; }
+    public string? Password { get; set; }
+}
+
+public sealed class MqttServerConfig
+{
+    public bool Enabled { get; set; } = false;
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 1883;
+    public string TopicPrefix { get; set; } = "protolab";
+    public bool PublishChanges { get; set; } = true;
+    public bool AcceptCommands { get; set; } = true;
+    public string? Username { get; set; }
+    public string? Password { get; set; }
 }
 
 public sealed class InstanceConfig
@@ -104,6 +144,30 @@ public sealed class SignalConfig
     public string Quality { get; set; } = "GOOD";
     public SimulationConfig Simulation { get; set; } = new();
     public ModbusConfig? Modbus { get; set; }
+    public Dnp3Config? Dnp3 { get; set; }
+    public OpcUaConfig? OpcUa { get; set; }
+    public MqttConfig? Mqtt { get; set; }
+}
+
+public sealed class Dnp3Config
+{
+    public string Group { get; set; } = "analog_input";
+    public ushort Index { get; set; }
+    public string DataType { get; set; } = "float64";
+}
+
+public sealed class OpcUaConfig
+{
+    public string NodeId { get; set; } = "";
+    public string DataType { get; set; } = "Double";
+    public bool Writable { get; set; } = true;
+}
+
+public sealed class MqttConfig
+{
+    public string Topic { get; set; } = "";
+    public string? CommandTopic { get; set; }
+    public string DataType { get; set; } = "float64";
 }
 
 public sealed class SimulationConfig

@@ -3,8 +3,11 @@ using ProtocolLab.Api.Core.Facade;
 using ProtocolLab.Api.Core.Models;
 using ProtocolLab.Api.Core.Signals;
 using ProtocolLab.Api.Core.Simulation;
+using ProtocolLab.Api.Protocols.Dnp3;
 using ProtocolLab.Api.Protocols.Iec104;
 using ProtocolLab.Api.Protocols.Modbus;
+using ProtocolLab.Api.Protocols.Mqtt;
+using ProtocolLab.Api.Protocols.OpcUa;
 
 static string? ResolveConfigPath(string[] args)
 {
@@ -76,6 +79,12 @@ if (config.Server.Modbus.Enabled)
     builder.Services.AddHostedService<ModbusTcpServer>();
 if (config.Server.Iec104.Enabled)
     builder.Services.AddHostedService<Iec104Server>();
+if (config.Server.Dnp3.Enabled)
+    builder.Services.AddHostedService<Dnp3Server>();
+if (config.Server.OpcUa.Enabled)
+    builder.Services.AddHostedService<OpcUaServer>();
+if (config.Server.Mqtt.Enabled)
+    builder.Services.AddHostedService<MqttBridgeService>();
 
 var app = builder.Build();
 app.UseDefaultFiles();

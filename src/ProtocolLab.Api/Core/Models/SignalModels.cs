@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ProtocolLab.Api.Core.Configuration;
 
 namespace ProtocolLab.Api.Core.Models;
 
@@ -19,6 +20,9 @@ public sealed class SignalPoint
     public SignalOrigin Origin { get; set; } = SignalOrigin.Simulation;
     public required SimulationProfile Profile { get; init; }
     public ModbusMapping? Modbus { get; init; }
+    public Dnp3Mapping? Dnp3 { get; init; }
+    public OpcUaMapping? OpcUa { get; init; }
+    public MqttMapping? Mqtt { get; init; }
 }
 
 public sealed class SimulationProfile
@@ -37,6 +41,27 @@ public sealed class ModbusMapping
     public string DataType { get; init; } = "uint16"; // bool,uint16,int16,float32
 }
 
+public sealed class Dnp3Mapping
+{
+    public required string Group { get; init; } // binary_input, binary_output, analog_input, analog_output, counter
+    public required ushort Index { get; init; }
+    public string DataType { get; init; } = "float64"; // bool,int32,float64
+}
+
+public sealed class OpcUaMapping
+{
+    public required string NodeId { get; init; } // e.g. ns=2;s=Plant/Power
+    public string DataType { get; init; } = "Double"; // Boolean,Int32,Double,String
+    public bool Writable { get; init; } = true;
+}
+
+public sealed class MqttMapping
+{
+    public required string Topic { get; init; } // publish topic
+    public string? CommandTopic { get; init; } // optional subscribe topic for writes
+    public string DataType { get; init; } = "float64";
+}
+
 public sealed class EventLogEntry
 {
     public DateTimeOffset Timestamp { get; init; } = DateTimeOffset.Now;
@@ -47,3 +72,21 @@ public sealed class EventLogEntry
 }
 
 public sealed record ForceRequest(double Value, string? Quality);
+
+public sealed record AddSignalRequest(
+    string? Protocol,
+    string? Instance,
+    string? Id,
+    string? Name,
+    string? Address,
+    string? DataType,
+    double Value,
+    string? Quality,
+    SimulationConfig? Simulation,
+    ModbusConfig? Modbus,
+    Dnp3Config? Dnp3,
+    OpcUaConfig? OpcUa,
+    MqttConfig? Mqtt);
+
+public sealed record ImportYamlRequest(string? Yaml);
+public sealed record SaveConfigRequest(string? Path);

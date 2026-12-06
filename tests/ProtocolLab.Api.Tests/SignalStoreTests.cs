@@ -166,4 +166,57 @@ public class SignalStoreTests
         Assert.Equal(2, exported.Instances.Count);
         Assert.Equal(3, exported.Instances.Sum(i => i.Signals.Count));
     }
+
+    [Fact]
+    public void Dnp3_OpcUa_Mqtt_Signals_Are_Mapped_And_Writable()
+    {
+        var cfg = new AppConfig
+        {
+            Instances =
+            [
+                new InstanceConfig
+                {
+                    Name = "dnp3-inst", Protocol = "dnp3",
+                    Signals =
+                    [
+                        new SignalConfig { Id = "dnp3.bi0", Name = "BI0", Address = "BI0", DataType = "bool", Value = 0,
+                            Dnp3 = new Dnp3Config { Group = "binary_input", Index = 0, DataType = "bool" } },
+                        new SignalConfig { Id = "dnp3.ao1", Name = "AO1", Address = "AO1", DataType = "float64", Value = 10,
+                            Dnp3 = new Dnp3Config { Group = "analog_output", Index = 1, DataType = "float64" } }
+                    ]
+                },
+                new InstanceConfig
+                {
+                    Name = "opcua-inst", Protocol = "opcua",
+                    Signals =
+                    [
+                        new SignalConfig { Id = "opcua.power", Name = "Power", Address = "ns=2;s=Plant.Power", DataType = "Double", Value = 5,
+                            OpcUa = new OpcUaConfig { NodeId = "ns=2;s=Plant.Power", DataType = "Double", Writable = true } }
+                    ]
+                },
+                new InstanceConfig
+                {
+                    Name = "mqtt-inst", Protocol = "mqtt",
+                    Signals =
+                    [
+                        new SignalConfig { Id = "mqtt.temp", Name = "Temp", Address = "protolab/temp", DataType = "float64", Value = 20,
+                            Mqtt = new MqttConfig { Topic = "protolab/temp", CommandTopic = "protolab/temp/set", DataType = "float64" } }
+                    ]
+                }
+            ]
+        };
+
+        var store = new SignalStore(cfg);
+
+        Assert.Single(store.GetByProtocol("dnp3"), s => s.Dnp3?.Group == "binary_input");
+        Assert.True(store.TryWriteFromDnp3("analog_output", 1, 33.5, "test"));
+        Assert.Equal(33.5, store.GetAll().First(s => s.Id == "dnp3.ao1").Value);
+        Assert.Equal(SignalOrigin.WrittenByClient, store.GetAll().First(s => s.Id == "dnp3.ao1").Origin);
+
+        Assert.True(store.TryWriteFromOpcUa("ns=2;s=Plant.Power", 77.7, "test"));
+        Assert.Equal(77.7, store.GetAll().First(s => s.Id == "opcua.power").Value);
+
+        Assert.True(store.TryWriteFromMqtt("protolab/temp/set", "21.5", "test"));
+        Assert.Equal(21.5, store.GetAll().First(s => s.Id == "mqtt.temp").Value);
+    }
 }

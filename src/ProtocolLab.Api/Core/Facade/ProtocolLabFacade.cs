@@ -12,10 +12,13 @@ public sealed class ProtocolLabFacade(AppConfig config, ISignalStore store, stri
     {
         ok = true,
         name = "ProtocolLab",
-        version = "0.1.0",
+        version = "0.2.0",
         config = configPath,
         modbus = new { enabled = config.Server.Modbus.Enabled, host = config.Server.Modbus.Host, port = config.Server.Modbus.Port },
-        iec104 = new { enabled = config.Server.Iec104.Enabled, host = config.Server.Iec104.Host, port = config.Server.Iec104.Port, commonAddress = config.Server.Iec104.CommonAddress }
+        iec104 = new { enabled = config.Server.Iec104.Enabled, host = config.Server.Iec104.Host, port = config.Server.Iec104.Port, commonAddress = config.Server.Iec104.CommonAddress },
+        dnp3 = new { enabled = config.Server.Dnp3.Enabled, host = config.Server.Dnp3.Host, port = config.Server.Dnp3.Port, masterAddress = config.Server.Dnp3.MasterAddress, outstationAddress = config.Server.Dnp3.OutstationAddress },
+        opcua = new { enabled = config.Server.OpcUa.Enabled, endpointUrl = config.Server.OpcUa.EndpointUrl },
+        mqtt = new { enabled = config.Server.Mqtt.Enabled, host = config.Server.Mqtt.Host, port = config.Server.Mqtt.Port, topicPrefix = config.Server.Mqtt.TopicPrefix }
     };
 
     public object GetConfigSummary() => new
@@ -47,7 +50,10 @@ public sealed class ProtocolLabFacade(AppConfig config, ISignalStore store, stri
             Value = request.Value,
             Quality = string.IsNullOrWhiteSpace(request.Quality) ? "GOOD" : request.Quality.Trim(),
             Simulation = request.Simulation ?? new SimulationConfig(),
-            Modbus = request.Modbus
+            Modbus = request.Modbus,
+            Dnp3 = request.Dnp3,
+            OpcUa = request.OpcUa,
+            Mqtt = request.Mqtt
         };
         if (string.IsNullOrWhiteSpace(cfg.Name)) cfg.Name = cfg.Id;
         if (string.IsNullOrWhiteSpace(cfg.Address)) return (false, "address is required", null, false);

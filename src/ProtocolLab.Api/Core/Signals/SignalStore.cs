@@ -51,6 +51,24 @@ public sealed class SignalStore : ISignalStore
             Area = s.Modbus.Area,
             Address = s.Modbus.Address,
             DataType = s.Modbus.DataType
+        },
+        Dnp3 = s.Dnp3 == null ? null : new Dnp3Mapping
+        {
+            Group = s.Dnp3.Group,
+            Index = s.Dnp3.Index,
+            DataType = s.Dnp3.DataType
+        },
+        OpcUa = s.OpcUa == null ? null : new OpcUaMapping
+        {
+            NodeId = s.OpcUa.NodeId,
+            DataType = s.OpcUa.DataType,
+            Writable = s.OpcUa.Writable
+        },
+        Mqtt = s.Mqtt == null ? null : new MqttMapping
+        {
+            Topic = s.Mqtt.Topic,
+            CommandTopic = s.Mqtt.CommandTopic,
+            DataType = s.Mqtt.DataType
         }
     };
 
@@ -72,6 +90,10 @@ public sealed class SignalStore : ISignalStore
     public IEnumerable<SignalPoint> GetIec104Signals()
         => _signals.Values.Where(s => string.Equals(s.Protocol, "iec104", StringComparison.OrdinalIgnoreCase))
             .OrderBy(s => s.Address);
+
+    public IEnumerable<SignalPoint> GetByProtocol(string protocol)
+        => _signals.Values.Where(s => string.Equals(s.Protocol, protocol, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(s => s.Address).ThenBy(s => s.Id);
 
     public bool TryForce(string id, double value, string? quality, string source)
     {
@@ -128,6 +150,60 @@ public sealed class SignalStore : ISignalStore
         return true;
     }
 
+    public SignalPoint? FindModbusSignal(string area, ushort address) => FindByModbus(area, address);
+
+    public bool TryWriteModbusCoil(ushort address, bool value, string source = "modbus")
+    {
+        var p = FindByModbus("coil", address);
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value ? 1 : 0;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "MODBUS_WRITE_COIL", p.Id, $"addr={address} value={value}");
+        return true;
+    }
+
+    public bool TryWriteModbusRegister(ushort address, ushort rawValue, string source = "modbus")
+    {
+        var p = FindByModbus("holding_register", address);
+        if (p is null) return false;
+        double value = (p.Modbus?.DataType?.ToLowerInvariant()) switch
+        {
+            "int16" => unchecked((short)rawValue),
+            "bool" => rawValue != 0 ? 1 : 0,
+            "float32" => rawValue, // handled by TryWriteModbusFloat32 pair logic; keep safe fallback
+            _ => rawValue
+        };
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "MODBUS_WRITE_REGISTER", p.Id, $"addr={address} raw={rawValue} value={value}");
+        return true;
+    }
+
+    public bool TryWriteModbusFloat32(ushort address, float value, string source = "modbus")
+    {
+        var p = FindByModbus("holding_register", address);
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "MODBUS_WRITE_FLOAT32", p.Id, $"addr={address} value={value}");
+        return true;
+    }
+
     public bool TryWriteFromIec104(int ioa, double value, string source = "iec104")
     {
         var p = _signals.Values.FirstOrDefault(s => string.Equals(s.Protocol, "iec104", StringComparison.OrdinalIgnoreCase) && ParseIoa(s.Address) == ioa);
@@ -140,6 +216,76 @@ public sealed class SignalStore : ISignalStore
             p.Quality = "GOOD";
         }
         Log(source, "IEC104_WRITE", p.Id, $"ioa={ioa} value={value}");
+        return true;
+    }
+
+    public bool TryWriteFromDnp3(string group, ushort index, double value, string source = "dnp3")
+    {
+        var p = _signals.Values.FirstOrDefault(s => s.Dnp3 != null &&
+            string.Equals(s.Protocol, "dnp3", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(s.Dnp3.Group, group, StringComparison.OrdinalIgnoreCase) &&
+            s.Dnp3.Index == index);
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "DNP3_WRITE", p.Id, $"group={group} index={index} value={value}");
+        return true;
+    }
+
+    public bool TryWriteFromOpcUa(string nodeId, double value, string source = "opcua")
+    {
+        var p = _signals.Values.FirstOrDefault(s => s.OpcUa != null && string.Equals(s.OpcUa.NodeId, nodeId, StringComparison.OrdinalIgnoreCase));
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "OPCUA_WRITE", p.Id, $"nodeId={nodeId} value={value}");
+        return true;
+    }
+
+    public bool TryWriteFromMqtt(string topic, string payload, string source = "mqtt")
+    {
+        var p = _signals.Values.FirstOrDefault(s => s.Mqtt != null &&
+            (string.Equals(s.Mqtt.CommandTopic, topic, StringComparison.OrdinalIgnoreCase) || string.Equals(s.Mqtt.Topic, topic, StringComparison.OrdinalIgnoreCase)));
+        if (p is null) return false;
+        if (!double.TryParse(payload.Trim(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            if (bool.TryParse(payload.Trim(), out var b)) value = b ? 1 : 0;
+            else return false;
+        }
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, "MQTT_WRITE", p.Id, $"topic={topic} value={value}");
+        return true;
+    }
+
+    public bool TryWriteByAddress(string protocol, string address, double value, string source)
+    {
+        var p = _signals.Values.FirstOrDefault(s => string.Equals(s.Protocol, protocol, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(s.Address, address, StringComparison.OrdinalIgnoreCase));
+        if (p is null) return false;
+        lock (_lock)
+        {
+            p.Value = value;
+            p.Timestamp = DateTimeOffset.Now;
+            p.Origin = SignalOrigin.WrittenByClient;
+            p.Quality = "GOOD";
+        }
+        Log(source, $"{protocol.ToUpperInvariant()}_WRITE", p.Id, $"address={address} value={value}");
         return true;
     }
 
@@ -192,6 +338,15 @@ public sealed class SignalStore : ISignalStore
         {
             if (config.Modbus is null) return (false, "modbus mapping is required for modbus-tcp signals", null, false);
             if (string.IsNullOrWhiteSpace(config.Modbus.Area)) return (false, "modbus.area is required", null, false);
+        }
+        if (string.Equals(protocol, "dnp3", StringComparison.OrdinalIgnoreCase))
+        {
+            if (config.Dnp3 is null) return (false, "dnp3 mapping is required for dnp3 signals", null, false);
+        }
+        if (string.Equals(protocol, "opcua", StringComparison.OrdinalIgnoreCase))
+        {
+            if (config.OpcUa is null || string.IsNullOrWhiteSpace(config.OpcUa.NodeId))
+                return (false, "opcUa.nodeId is required for opcua signals", null, false);
         }
 
         var point = CreatePoint(config, protocol, instanceName);
@@ -256,6 +411,24 @@ public sealed class SignalStore : ISignalStore
                         Area = s.Modbus.Area,
                         Address = s.Modbus.Address,
                         DataType = s.Modbus.DataType
+                    },
+                    Dnp3 = s.Dnp3 == null ? null : new Dnp3Config
+                    {
+                        Group = s.Dnp3.Group,
+                        Index = s.Dnp3.Index,
+                        DataType = s.Dnp3.DataType
+                    },
+                    OpcUa = s.OpcUa == null ? null : new OpcUaConfig
+                    {
+                        NodeId = s.OpcUa.NodeId,
+                        DataType = s.OpcUa.DataType,
+                        Writable = s.OpcUa.Writable
+                    },
+                    Mqtt = s.Mqtt == null ? null : new MqttConfig
+                    {
+                        Topic = s.Mqtt.Topic,
+                        CommandTopic = s.Mqtt.CommandTopic,
+                        DataType = s.Mqtt.DataType
                     }
                 }).ToList()
             }).ToList()

@@ -2,9 +2,12 @@ services:
   protolab:
     build: .
     ports:
-      - "127.0.0.1:8080:8080"
-      - "127.0.0.1:15020:15020"
-      - "127.0.0.1:2404:2404"
+      - "8080:8080"
+      - "15020:15020"
+      - "2404:2404"
+      - "20000:20000"
+      - "4840:4840"
+      - "1883:1883"
     environment:
       - PROTOCOLLAB_CONFIG=/app/config/docker.yaml
     volumes:

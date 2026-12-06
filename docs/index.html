@@ -27,8 +27,8 @@
   <div class="wrap">
     <div class="hero">
       <span class="pill">Open source / Local MVP</span>
-      <h1>Simulate Modbus and IEC-104 without depending on real equipment.</h1>
-      <p class="lead">ProtocolLab is a local simulator for SCADA/integration developers. It includes a web UI to inspect signals, force values, and test your client flows faster.</p>
+      <h1>Simulate industrial protocols without depending on real equipment.</h1>
+      <p class="lead">ProtocolLab is a local simulator for SCADA/integration developers. It includes a web UI to inspect signals, force values, and test client flows faster.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/jjsalasrivera/protolab" target="_blank" rel="noopener">View on GitHub</a>
         <a class="btn btn-secondary" href="https://github.com/jjsalasrivera/protolab#quick-start" target="_blank" rel="noopener">Quick start</a>
@@ -48,7 +48,7 @@
       </div>
       <div class="card">
         <h3>Who it's for</h3>
-        <p>SCADA integrators, industrial software developers, and technical teams working with Modbus TCP / IEC-104.</p>
+        <p>SCADA integrators, industrial software developers, and technical teams working with Modbus TCP, IEC-104, DNP3, OPC UA, or MQTT.</p>
       </div>
     </div>
 
@@ -56,19 +56,20 @@
       <div class="card">
         <h3>What works today</h3>
         <ul>
-          <li>Modbus TCP server (basic subset: FC01/02/03/04/05/06/15/16)</li>
-          <li>IEC-104 server (minimal subset: STARTDT/TESTFR, interrogation, periodic data, basic commands)</li>
-          <li>Web UI: signal viewer + Force / Set once / Release</li>
-          <li>Event log + YAML config</li>
-          <li>Local run with .NET or Docker</li>
+          <li>Modbus TCP server (practical subset)</li>
+          <li>IEC-104 server (expanded local-sim subset, not certified)</li>
+          <li>DNP3 TCP outstation (practical subset)</li>
+          <li>OPC UA server (browse/read/write/subscribe, local no-security)</li>
+          <li>MQTT embedded broker + topic bridge</li>
+          <li>Web UI: signal viewer + Force / Set once / Release + event log</li>
         </ul>
       </div>
       <div class="card">
         <h3>Project status</h3>
         <p class="muted">Free, open source (MIT). Built from real SCADA integration needs.</p>
         <ul>
-          <li>Modbus TCP: usable for local client testing</li>
-          <li>IEC-104: minimal subset, validated with a real client (not certified/full)</li>
+          <li>Modbus TCP / IEC-104 / DNP3 / OPC UA / MQTT: usable for local integration testing</li>
+          <li>Protocol coverage is practical, not certified/full standard</li>
           <li>Feedback and real use cases are welcome</li>
         </ul>
         <p><a class="btn btn-primary" href="https://github.com/jjsalasrivera/protolab" target="_blank" rel="noopener">Get the code</a></p>
@@ -81,12 +82,12 @@
 cd protolab
 dotnet run --project src/ProtocolLab.Api -- --config config/demo.yaml
 # Open http://127.0.0.1:8080</code></pre>
-      <p class="muted">Requirements: .NET 10 SDK. Modbus: <code>127.0.0.1:15020</code>. IEC-104: <code>127.0.0.1:2404</code>.</p>
+      <p class="muted">Requirements: .NET 10 SDK. Modbus <code>15020</code> · IEC-104 <code>2404</code> · DNP3 <code>20000</code> · OPC UA <code>4840</code> · MQTT <code>1883</code>.</p>
     </div>
 
     <div class="card" style="margin-top:16px;">
       <h3>Honest status</h3>
-      <p class="muted">This is an early MVP. IEC-104 has been validated with a real client for basic flows, but it is still a minimal subset (not certified, not full protocol coverage). The goal is to be useful for local integration testing and improve based on real use cases.</p>
+      <p class="muted">This is an early MVP. Protocol support is designed for local integration testing and is not certified or full-coverage. IEC-104 has prior real-client validation for basic flows; other protocols have automated mapping tests and local smoke checks but need real-client interop validation.</p>
     </div>
 
     <footer>
